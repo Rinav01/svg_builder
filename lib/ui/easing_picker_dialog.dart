@@ -351,7 +351,7 @@ class _CurvePreviewPainter extends CustomPainter {
     if (hold) {
       // Step curve
       final stepPaint = Paint()
-        ..color = Colors.orangeAccent
+        ..color = StudioTheme.accentAmber
         ..strokeWidth = 2.5
         ..style = PaintingStyle.stroke;
       final stepPath = Path()
@@ -369,14 +369,14 @@ class _CurvePreviewPainter extends CustomPainter {
 
     // Control point guide lines
     final guidePaint = Paint()
-      ..color = Colors.blueAccent.withValues(alpha: 0.4)
+      ..color = StudioTheme.accentCyan.withValues(alpha: 0.45)
       ..strokeWidth = 1;
     canvas.drawLine(p0, p1, guidePaint);
     canvas.drawLine(p3, p2, guidePaint);
 
     // Control point handles
-    canvas.drawCircle(p1, 4, Paint()..color = Colors.amberAccent);
-    canvas.drawCircle(p2, 4, Paint()..color = Colors.cyanAccent);
+    canvas.drawCircle(p1, 4, Paint()..color = StudioTheme.accentAmberBright);
+    canvas.drawCircle(p2, 4, Paint()..color = StudioTheme.accentCyanBright);
 
     // Cubic bezier curve path
     final curvePath = Path()
@@ -384,7 +384,7 @@ class _CurvePreviewPainter extends CustomPainter {
       ..cubicTo(p1.dx, p1.dy, p2.dx, p2.dy, p3.dx, p3.dy);
 
     final curvePaint = Paint()
-      ..color = Colors.blueAccent
+      ..color = StudioTheme.accentCyanBright
       ..strokeWidth = 2.5
       ..style = PaintingStyle.stroke;
     canvas.drawPath(curvePath, curvePaint);

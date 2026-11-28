@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../animation/track.dart';
 import '../geometry/vec2.dart';
 import 'color.dart';
@@ -124,24 +126,24 @@ class Document {
 
       final localPoint = fullMatrix.inverted().apply(point);
 
-      if (node is RectNode) {
-        if (node.localBounds.inflate(strokeTolerance).containsPoint(localPoint)) {
-          return node;
-        }
-      } else if (node is EllipseNode) {
-        if (!node.localBounds.inflate(strokeTolerance).containsPoint(localPoint)) {
+      if (node is ShapeNode) {
+        final effectiveTolerance = node.style.hasStroke
+            ? math.max(strokeTolerance, node.style.strokeWidth / 2.0 + strokeTolerance)
+            : strokeTolerance;
+        if (!node.localBounds.inflate(effectiveTolerance).containsPoint(localPoint)) {
           continue;
         }
         final path = node.toPath();
-        if (path.containsPoint(localPoint) || path.hitTestStroke(localPoint, strokeTolerance)) {
-          return node;
-        }
-      } else if (node is ShapeNode) {
-        if (!node.localBounds.inflate(strokeTolerance).containsPoint(localPoint)) {
-          continue;
-        }
-        final path = node.toPath();
-        if (path.containsPoint(localPoint) || path.hitTestStroke(localPoint, strokeTolerance)) {
+        final hitFill = node.style.hasFill &&
+            (node is RectNode
+                ? node.localBounds.containsPoint(localPoint)
+                : path.containsPoint(localPoint));
+        final hitStroke = node.style.hasStroke &&
+            path.hitTestStroke(localPoint, effectiveTolerance);
+        final hitUnstyled = !node.style.hasFill &&
+            !node.style.hasStroke &&
+            path.hitTestStroke(localPoint, strokeTolerance);
+        if (hitFill || hitStroke || hitUnstyled) {
           return node;
         }
       } else if (node is TextNode) {

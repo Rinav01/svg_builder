@@ -397,7 +397,7 @@ class _PropertiesPanelState extends State<PropertiesPanel> {
           ),
           if (node.style.hasStroke) ...[
             const SizedBox(height: 8),
-            ScrubbableNumberInput(
+              ScrubbableNumberInput(
               label: 'Stroke Width',
               value: node.style.strokeWidth,
               min: 0.5,
@@ -415,6 +415,59 @@ class _PropertiesPanelState extends State<PropertiesPanel> {
                 );
               },
               onScrubEnd: controller.commitMerge,
+            ),
+            const SizedBox(height: 8),
+            // Stroke Cap & Join Segmented Rows
+            Row(
+              children: [
+                const SizedBox(
+                  width: 44,
+                  child: Text('Cap', style: TextStyle(color: StudioTheme.textMuted, fontSize: 11)),
+                ),
+                Expanded(
+                  child: _segmentedEnumRow<StrokeCap>(
+                    current: node.style.strokeCap,
+                    values: const [
+                      (StrokeCap.butt, 'Butt'),
+                      (StrokeCap.round, 'Round'),
+                      (StrokeCap.square, 'Square'),
+                    ],
+                    onSelect: (cap) {
+                      controller.updateNode(
+                        node.id,
+                        (n) => (n as ShapeNode).withStyle(node.style.copyWith(strokeCap: cap)),
+                        label: 'Stroke Cap',
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                const SizedBox(
+                  width: 44,
+                  child: Text('Join', style: TextStyle(color: StudioTheme.textMuted, fontSize: 11)),
+                ),
+                Expanded(
+                  child: _segmentedEnumRow<StrokeJoin>(
+                    current: node.style.strokeJoin,
+                    values: const [
+                      (StrokeJoin.miter, 'Miter'),
+                      (StrokeJoin.round, 'Round'),
+                      (StrokeJoin.bevel, 'Bevel'),
+                    ],
+                    onSelect: (join) {
+                      controller.updateNode(
+                        node.id,
+                        (n) => (n as ShapeNode).withStyle(node.style.copyWith(strokeJoin: join)),
+                        label: 'Stroke Join',
+                      );
+                    },
+                  ),
+                ),
+              ],
             ),
           ],
           const SizedBox(height: 18),
@@ -469,6 +522,54 @@ class _PropertiesPanelState extends State<PropertiesPanel> {
           ),
           const SizedBox(height: 18),
         ],
+
+        // Vector Ink Geometry & Path Operations (`To Path`, `Simplify Pts`, `Flip X / Y`)
+        _sectionTitle(
+          node is PathNode
+              ? 'Vector Path (${node.path.anchorCount} pts)'
+              : 'Vector Geometry',
+        ),
+        Row(
+          children: [
+            if (node is RectNode || node is EllipseNode) ...[
+              Expanded(
+                flex: 2,
+                child: _compactOrderBtn(
+                  Icons.timeline,
+                  'Convert to Path',
+                  controller.convertSelectedToPath,
+                ),
+              ),
+              const SizedBox(width: 6),
+            ] else if (node is PathNode) ...[
+              Expanded(
+                flex: 2,
+                child: _compactOrderBtn(
+                  Icons.auto_fix_high,
+                  'Simplify Path',
+                  () => controller.simplifySelectedPath(),
+                ),
+              ),
+              const SizedBox(width: 6),
+            ],
+            Expanded(
+              child: _compactOrderBtn(
+                Icons.flip,
+                'Flip X',
+                () => controller.flipSelected(horizontal: true),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: _compactOrderBtn(
+                Icons.flip_camera_android_outlined,
+                'Flip Y',
+                () => controller.flipSelected(horizontal: false),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
 
         // Layer Order
         _sectionTitle('Layer Order'),
@@ -671,7 +772,99 @@ class _PropertiesPanelState extends State<PropertiesPanel> {
             ),
           ],
         ),
+        const SizedBox(height: 18),
+        _sectionTitle('Canvas View'),
+        _toggleOptionRow(
+          label: 'Show Artboard Grid',
+          value: controller.showGrid,
+          onChanged: (_) => controller.toggleShowGrid(),
+        ),
+        const SizedBox(height: 6),
+        _toggleOptionRow(
+          label: 'Clip Content to Artboard',
+          value: controller.clipToArtboard,
+          onChanged: (_) => controller.toggleClipToArtboard(),
+        ),
       ],
+    );
+  }
+
+  Widget _segmentedEnumRow<T>({
+    required T current,
+    required List<(T, String)> values,
+    required void Function(T) onSelect,
+  }) {
+    return Container(
+      height: 26,
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: StudioTheme.obsidianVoid,
+        borderRadius: BorderRadius.circular(5),
+        border: Border.all(color: StudioTheme.obsidianBorder),
+      ),
+      child: Row(
+        children: [
+          for (final (val, label) in values)
+            Expanded(
+              child: GestureDetector(
+                onTap: () => onSelect(val),
+                child: Container(
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: current == val ? StudioTheme.obsidianElevated : Colors.transparent,
+                    borderRadius: BorderRadius.circular(3.5),
+                  ),
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      color: current == val ? StudioTheme.textPrimary : StudioTheme.textMuted,
+                      fontSize: 10.5,
+                      fontWeight: current == val ? FontWeight.w600 : FontWeight.w400,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _toggleOptionRow({
+    required String label,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) {
+    return InkWell(
+      onTap: () => onChanged(!value),
+      borderRadius: BorderRadius.circular(5),
+      child: Container(
+        height: 30,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          color: StudioTheme.obsidianVoid,
+          borderRadius: BorderRadius.circular(5),
+          border: Border.all(color: StudioTheme.obsidianBorder),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: const TextStyle(
+                  color: StudioTheme.textSecondary,
+                  fontSize: 11.5,
+                ),
+              ),
+            ),
+            Icon(
+              value ? Icons.check_box_outlined : Icons.check_box_outline_blank,
+              size: 16,
+              color: value ? StudioTheme.accentCyanBright : StudioTheme.textMuted,
+            ),
+          ],
+        ),
+      ),
     );
   }
 

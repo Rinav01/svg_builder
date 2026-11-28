@@ -9,7 +9,7 @@ import 'intro_engine_screen.dart';
 import 'onboarding_guide_dialog.dart';
 import 'theme/studio_theme.dart';
 
-/// Studio preset artboard template for "+ New Drawing".
+/// Studio preset artboard template for "+ New File".
 class ArtboardPreset {
   const ArtboardPreset({
     required this.title,
@@ -26,10 +26,11 @@ class ArtboardPreset {
   final IconData icon;
 }
 
-/// Project grid browser (Home screen) managing local projects and drafts.
+/// Editorial Project Browser & Template Workspace (Figma / Rive / Linear dark studio aesthetic).
 ///
 /// Decodes project summaries in a background Isolate (`ComputeIsolateService`)
-/// and renders live miniature vector artboard thumbnails on each project card.
+/// and renders live miniature vector artboard thumbnails on both the template shelf
+/// and the project cards.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, this.database});
 
@@ -46,6 +47,9 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Project> _projects = [];
   Map<String, DocumentMetadataSummary> _summaries = {};
 
+  late final Document _guidedLabPreviewDoc;
+  late final Map<String, Document> _templatePreviewDocs;
+
   static const List<ArtboardPreset> _presets = [
     ArtboardPreset(
       title: 'Tablet Landscape (4:3)',
@@ -55,21 +59,21 @@ class _HomeScreenState extends State<HomeScreen> {
       icon: Icons.tablet_android,
     ),
     ArtboardPreset(
-      title: 'Full HD Animation (16:9)',
+      title: 'Full HD Motion (16:9)',
       subtitle: '1920 × 1080 px',
       width: 1920,
       height: 1080,
       icon: Icons.movie_creation_outlined,
     ),
     ArtboardPreset(
-      title: 'Square Sticker / Icon (1:1)',
+      title: 'Square Icon / Emblem (1:1)',
       subtitle: '1080 × 1080 px',
       width: 1080,
       height: 1080,
       icon: Icons.crop_square,
     ),
     ArtboardPreset(
-      title: 'Social Story / Vertical (9:16)',
+      title: 'Vertical Story (9:16)',
       subtitle: '1080 × 1920 px',
       width: 1080,
       height: 1920,
@@ -81,6 +85,10 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _database = widget.database ?? AppDatabase();
+    _guidedLabPreviewDoc = SampleProjectsCatalog.buildGuidedTutorialStarterDocument();
+    _templatePreviewDocs = {
+      for (final t in SampleProjectsCatalog.templates) t.id: t.builder(),
+    };
     _loadProjects();
   }
 
@@ -99,7 +107,6 @@ class _HomeScreenState extends State<HomeScreen> {
       final rawMap = <String, String>{
         for (final p in list) p.id: p.jsonContent,
       };
-      // Decode all project metadata & live vector thumbnail documents in a background Isolate!
       final summaries = await ComputeIsolateService.decodeProjectSummariesAsync(rawMap);
       if (mounted) {
         setState(() {
@@ -115,12 +122,17 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _createNewProject({double width = 1024, double height = 768, String title = 'Untitled Drawing'}) async {
+  Future<void> _createNewProject({
+    double width = 1024,
+    double height = 768,
+    String title = 'Untitled Drawing',
+    RgbaColor background = const RgbaColor(0xFF13171D),
+  }) async {
     final newId = 'proj_${DateTime.now().millisecondsSinceEpoch}';
     final defaultDoc = Document(
       width: width,
       height: height,
-      background: const RgbaColor(0xFFFFFFFF),
+      background: background,
     ).insertNode(
       const GroupNode(id: 'layer_1', name: 'Layer 1'),
     );
@@ -149,92 +161,153 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _showPresetPicker() async {
+    var darkCanvas = true;
     final selected = await showDialog<ArtboardPreset>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(Icons.add_box_outlined, color: StudioTheme.accentAmber, size: 20),
-            SizedBox(width: 8),
-            Text(
-              'Choose Artboard Preset',
-              style: TextStyle(color: StudioTheme.textPrimary, fontSize: 16, fontWeight: FontWeight.bold),
+      builder: (context) => StatefulBuilder(
+        builder: (context, setModalState) {
+          return AlertDialog(
+            backgroundColor: StudioTheme.obsidianElevated,
+            title: const Text(
+              'New Artboard Preset',
+              style: TextStyle(color: StudioTheme.textPrimary, fontSize: 15, fontWeight: FontWeight.w600),
             ),
-          ],
-        ),
-        content: SizedBox(
-          width: 420,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final preset in _presets)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: InkWell(
-                    onTap: () => Navigator.pop(context, preset),
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      decoration: BoxDecoration(
-                        color: StudioTheme.obsidianSurface,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: StudioTheme.obsidianBorder),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: StudioTheme.accentCyanSurface,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Icon(preset.icon, color: StudioTheme.accentCyanBright, size: 20),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  preset.title,
-                                  style: const TextStyle(
-                                    color: StudioTheme.textPrimary,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                  ),
+            content: SizedBox(
+              width: 400,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Canvas Background Choice (Dark Studio vs Light Paper)
+                  Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      color: StudioTheme.obsidianVoid,
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: StudioTheme.obsidianBorder),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: GestureDetector(
+                            onTap: () => setModalState(() => darkCanvas = true),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: darkCanvas ? StudioTheme.obsidianSurface : Colors.transparent,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                'Dark Studio (#13171D)',
+                                style: TextStyle(
+                                  color: darkCanvas ? StudioTheme.textPrimary : StudioTheme.textSecondary,
+                                  fontSize: 11.5,
+                                  fontWeight: darkCanvas ? FontWeight.w600 : FontWeight.w400,
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  preset.subtitle,
-                                  style: const TextStyle(
-                                    color: StudioTheme.textSecondary,
-                                    fontSize: 11,
-                                    fontFamily: 'monospace',
-                                  ),
-                                ),
-                              ],
+                              ),
                             ),
                           ),
-                          const Icon(Icons.chevron_right, color: StudioTheme.accentAmber, size: 18),
-                        ],
-                      ),
+                        ),
+                        Expanded(
+                          child: GestureDetector(
+                            onTap: () => setModalState(() => darkCanvas = false),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: !darkCanvas ? StudioTheme.obsidianSurface : Colors.transparent,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                'Light Paper (#F8FAFC)',
+                                style: TextStyle(
+                                  color: !darkCanvas ? StudioTheme.textPrimary : StudioTheme.textSecondary,
+                                  fontSize: 11.5,
+                                  fontWeight: !darkCanvas ? FontWeight.w600 : FontWeight.w400,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ),
+                  const SizedBox(height: 12),
+                  for (final preset in _presets)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: InkWell(
+                        onTap: () => Navigator.pop(context, preset),
+                        borderRadius: BorderRadius.circular(8),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: StudioTheme.obsidianSurface,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: StudioTheme.obsidianBorder),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(7),
+                                decoration: BoxDecoration(
+                                  color: StudioTheme.obsidianVoid,
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Icon(preset.icon, color: StudioTheme.accentCyanBright, size: 18),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      preset.title,
+                                      style: const TextStyle(
+                                        color: StudioTheme.textPrimary,
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      preset.subtitle,
+                                      style: const TextStyle(
+                                        color: StudioTheme.textSecondary,
+                                        fontSize: 11,
+                                        fontFamily: 'monospace',
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const Icon(Icons.chevron_right, color: StudioTheme.textMuted, size: 18),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel', style: TextStyle(color: StudioTheme.textSecondary)),
+              ),
             ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel', style: TextStyle(color: StudioTheme.textSecondary)),
-          ),
-        ],
+          );
+        },
       ),
     );
 
     if (selected != null) {
-      await _createNewProject(width: selected.width, height: selected.height);
+      await _createNewProject(
+        width: selected.width,
+        height: selected.height,
+        background: darkCanvas ? const RgbaColor(0xFF13171D) : const RgbaColor(0xFFF8FAFC),
+      );
     }
   }
 
@@ -345,7 +418,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final newName = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Rename Project', style: TextStyle(color: StudioTheme.textPrimary, fontSize: 16)),
+        backgroundColor: StudioTheme.obsidianElevated,
+        title: const Text('Rename Project', style: TextStyle(color: StudioTheme.textPrimary, fontSize: 15)),
         content: TextField(
           controller: ctrl,
           autofocus: true,
@@ -366,7 +440,7 @@ class _HomeScreenState extends State<HomeScreen> {
               foregroundColor: StudioTheme.obsidianVoid,
             ),
             onPressed: () => Navigator.pop(context, ctrl.text.trim()),
-            child: const Text('Rename', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: const Text('Rename', style: TextStyle(fontWeight: FontWeight.w600)),
           ),
         ],
       ),
@@ -382,7 +456,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete Project?', style: TextStyle(color: StudioTheme.textPrimary, fontSize: 16)),
+        backgroundColor: StudioTheme.obsidianElevated,
+        title: const Text('Delete Project?', style: TextStyle(color: StudioTheme.textPrimary, fontSize: 15)),
         content: Text(
           'Are you sure you want to delete "${project.name}"? This cannot be undone.',
           style: const TextStyle(color: StudioTheme.textSecondary),
@@ -395,7 +470,7 @@ class _HomeScreenState extends State<HomeScreen> {
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: StudioTheme.dangerCrimson),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: const Text('Delete', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
           ),
         ],
       ),
@@ -417,6 +492,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       backgroundColor: StudioTheme.obsidianVoid,
       appBar: AppBar(
+        toolbarHeight: 50,
         backgroundColor: StudioTheme.obsidianSurface,
         foregroundColor: StudioTheme.textPrimary,
         elevation: 0,
@@ -424,105 +500,86 @@ class _HomeScreenState extends State<HomeScreen> {
         title: Row(
           children: [
             Container(
-              padding: const EdgeInsets.all(7),
+              width: 28,
+              height: 28,
               decoration: BoxDecoration(
                 color: StudioTheme.accentCyanSurface,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(7),
                 border: Border.all(color: StudioTheme.accentCyan),
               ),
-              child: const Icon(Icons.draw, color: StudioTheme.accentCyanBright, size: 20),
+              child: const Icon(Icons.gesture, color: StudioTheme.accentCyanBright, size: 16),
             ),
             const SizedBox(width: 10),
             const Text(
               'SVG Builder',
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18, letterSpacing: 0.3),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: StudioTheme.accentAmberSurface,
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(color: StudioTheme.accentAmber),
-              ),
-              child: const Text(
-                'PRO STUDIO',
-                style: TextStyle(
-                  color: StudioTheme.accentAmberBright,
-                  fontSize: 9,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 0.8,
-                ),
-              ),
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
             ),
           ],
         ),
         actions: [
           // Search input
           SizedBox(
-            width: 220,
-            height: 36,
+            width: 200,
+            height: 32,
             child: TextField(
-              style: const TextStyle(color: StudioTheme.textPrimary, fontSize: 13),
+              style: const TextStyle(color: StudioTheme.textPrimary, fontSize: 12.5),
               decoration: InputDecoration(
                 filled: true,
-                fillColor: StudioTheme.obsidianElevated,
-                hintText: 'Search drawings...',
+                fillColor: StudioTheme.obsidianVoid,
+                hintText: 'Search files...',
                 hintStyle: const TextStyle(color: StudioTheme.textMuted, fontSize: 12),
-                prefixIcon: const Icon(Icons.search, size: 16, color: StudioTheme.accentCyan),
+                prefixIcon: const Icon(Icons.search, size: 15, color: StudioTheme.textMuted),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 10),
                 enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(6),
                   borderSide: const BorderSide(color: StudioTheme.obsidianBorder),
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(color: StudioTheme.accentCyanBright, width: 1.5),
+                  borderRadius: BorderRadius.circular(6),
+                  borderSide: const BorderSide(color: StudioTheme.accentCyan, width: 1.2),
                 ),
               ),
               onChanged: (val) => setState(() => _searchQuery = val),
             ),
           ),
-          const SizedBox(width: 10),
-          // Import button
+          const SizedBox(width: 8),
           IconButton(
-            icon: const Icon(Icons.folder_open, color: StudioTheme.textSecondary),
+            icon: const Icon(Icons.folder_open_outlined, size: 18, color: StudioTheme.textSecondary),
             tooltip: 'Import SVG or .svgb',
+            visualDensity: VisualDensity.compact,
             onPressed: _importFile,
           ),
-          // Tablet Gestures Onboarding Guide
           IconButton(
-            icon: const Icon(Icons.help_outline, color: StudioTheme.accentCyanBright),
+            icon: const Icon(Icons.help_outline, size: 18, color: StudioTheme.textSecondary),
             tooltip: 'Tablet Gestures Guide',
+            visualDensity: VisualDensity.compact,
             onPressed: () => OnboardingGuideDialog.show(context),
           ),
-          const SizedBox(width: 6),
-          // Presets dropdown button
-          OutlinedButton.icon(
+          const SizedBox(width: 4),
+          OutlinedButton(
             style: OutlinedButton.styleFrom(
-              foregroundColor: StudioTheme.accentCyanBright,
-              side: const BorderSide(color: StudioTheme.accentCyan),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              foregroundColor: StudioTheme.textPrimary,
+              side: const BorderSide(color: StudioTheme.obsidianBorderBright),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+              minimumSize: Size.zero,
             ),
-            icon: const Icon(Icons.dashboard_customize_outlined, size: 16),
-            label: const Text('Presets', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
             onPressed: _showPresetPicker,
+            child: const Text('Presets', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
           ),
           const SizedBox(width: 8),
-          // Shining Offset Color (Electric Amber-Gold) Primary CTA Button!
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
               backgroundColor: StudioTheme.accentAmber,
               foregroundColor: StudioTheme.obsidianVoid,
-              elevation: 0,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              minimumSize: Size.zero,
             ),
-            icon: const Icon(Icons.add, size: 18),
+            icon: const Icon(Icons.add, size: 16),
             label: const Text(
-              'New Drawing',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900),
+              'New File',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
             ),
             onPressed: () => _createNewProject(),
           ),
@@ -534,7 +591,22 @@ class _HomeScreenState extends State<HomeScreen> {
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _buildHeroStudioDeck(),
+                _buildVisualTemplateShelf(),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
+                  child: Row(
+                    children: [
+                      Text(
+                        'Recent Files (${filtered.length})',
+                        style: const TextStyle(
+                          color: StudioTheme.textSecondary,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
                 Expanded(
                   child: filtered.isEmpty
                       ? _buildEmptyState()
@@ -545,122 +617,174 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildHeroStudioDeck() {
+  Widget _buildVisualTemplateShelf() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       decoration: const BoxDecoration(
         color: StudioTheme.obsidianSurface,
         border: Border(bottom: BorderSide(color: StudioTheme.obsidianBorder)),
       ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Text(
+                'Start with a Studio Template',
+                style: TextStyle(
+                  color: StudioTheme.textSecondary,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const Spacer(),
+              InkWell(
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => IntroEngineScreen(database: _database),
+                    ),
+                  );
+                },
+                borderRadius: BorderRadius.circular(5),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.play_circle_outline, size: 13, color: StudioTheme.accentCyanBright),
+                      SizedBox(width: 5),
+                      Text(
+                        '120Hz Intro Showcase',
+                        style: TextStyle(
+                          color: StudioTheme.accentCyanBright,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                // 1. Guided Animation Lab Visual Card
+                _buildTemplatePreviewCard(
+                  title: 'Guided Animation Lab',
+                  subtitle: '6-step interactive walkthrough',
+                  previewDoc: _guidedLabPreviewDoc,
+                  isFeatured: true,
+                  onTap: _startGuidedAnimationLab,
+                ),
+                const SizedBox(width: 12),
+
+                // 2. Sample Animation Template Visual Cards
+                for (final sample in SampleProjectsCatalog.templates)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 12),
+                    child: _buildTemplatePreviewCard(
+                      title: sample.title,
+                      subtitle: sample.tag,
+                      previewDoc: _templatePreviewDocs[sample.id]!,
+                      isFeatured: false,
+                      onTap: () => _launchSampleTemplate(sample),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTemplatePreviewCard({
+    required String title,
+    required String subtitle,
+    required Document previewDoc,
+    required bool isFeatured,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        width: 245,
+        height: 68,
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: StudioTheme.obsidianVoid,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: isFeatured ? StudioTheme.accentAmber.withAlpha(140) : StudioTheme.obsidianBorder,
+          ),
+        ),
         child: Row(
           children: [
-            // Interactive Guided Animation Lab Pill
-            InkWell(
-              onTap: _startGuidedAnimationLab,
-              borderRadius: BorderRadius.circular(8),
+            // Miniature Live Vector Preview Thumbnail
+            AspectRatio(
+              aspectRatio: 4 / 3,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                 decoration: BoxDecoration(
-                  color: StudioTheme.obsidianElevated,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: StudioTheme.accentAmber.withAlpha(140)),
+                  color: previewDoc.background != null
+                      ? Color(previewDoc.background!.value)
+                      : StudioTheme.obsidianSurface,
+                  borderRadius: BorderRadius.circular(5),
+                  border: Border.all(color: StudioTheme.obsidianBorderBright),
                 ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.school_outlined, color: StudioTheme.accentAmberBright, size: 16),
-                    SizedBox(width: 8),
-                    Text(
-                      'Guided Animation Lab',
-                      style: TextStyle(
-                        color: StudioTheme.textPrimary,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
+                clipBehavior: Clip.hardEdge,
+                child: FittedBox(
+                  fit: BoxFit.contain,
+                  child: SizedBox(
+                    width: previewDoc.width,
+                    height: previewDoc.height,
+                    child: CustomPaint(
+                      painter: DocumentPainter(
+                        document: previewDoc,
+                        showArtboardFrame: false,
+                        drawSelectionHandles: false,
+                        clipToArtboard: true,
                       ),
                     ),
-                    SizedBox(width: 8),
-                    Icon(Icons.arrow_forward, color: StudioTheme.accentAmberBright, size: 14),
-                  ],
+                  ),
                 ),
               ),
             ),
             const SizedBox(width: 10),
-
-            // Replay Vector Intro Engine Pill
-            InkWell(
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => IntroEngineScreen(database: _database),
-                  ),
-                );
-              },
-              borderRadius: BorderRadius.circular(8),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                decoration: BoxDecoration(
-                  color: StudioTheme.obsidianElevated,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: StudioTheme.obsidianBorderBright),
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.play_circle_outline, color: StudioTheme.accentCyanBright, size: 16),
-                    SizedBox(width: 7),
-                    Text(
-                      'Intro Showcase',
-                      style: TextStyle(
-                        color: StudioTheme.textSecondary,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w500,
-                      ),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: StudioTheme.textPrimary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
                     ),
-                  ],
-                ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      color: isFeatured ? StudioTheme.accentAmberBright : StudioTheme.textMuted,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w500,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
               ),
             ),
-            const SizedBox(width: 14),
-            const SizedBox(
-              height: 22,
-              child: VerticalDivider(color: StudioTheme.obsidianBorder, width: 1),
-            ),
-            const SizedBox(width: 14),
-
-            // Sample Templates Strip
-            for (final sample in SampleProjectsCatalog.templates)
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: InkWell(
-                  onTap: () => _launchSampleTemplate(sample),
-                  borderRadius: BorderRadius.circular(7),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: StudioTheme.obsidianVoid,
-                      borderRadius: BorderRadius.circular(7),
-                      border: Border.all(color: StudioTheme.obsidianBorder),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.animation, size: 13, color: StudioTheme.accentCyanBright),
-                        const SizedBox(width: 6),
-                        Text(
-                          sample.title,
-                          style: const TextStyle(
-                            color: StudioTheme.textSecondary,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
           ],
         ),
       ),
@@ -673,34 +797,33 @@ class _HomeScreenState extends State<HomeScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
               color: StudioTheme.obsidianSurface,
               shape: BoxShape.circle,
-              border: Border.all(color: StudioTheme.obsidianBorder, width: 1.5),
+              border: Border.all(color: StudioTheme.obsidianBorder),
             ),
-            child: const Icon(Icons.draw_outlined, size: 60, color: StudioTheme.accentCyan),
+            child: const Icon(Icons.draw_outlined, size: 44, color: StudioTheme.accentCyan),
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'No drawings yet',
+            style: TextStyle(color: StudioTheme.textPrimary, fontSize: 16, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Create a new file or launch a template above to start illustrating.',
+            style: TextStyle(color: StudioTheme.textSecondary, fontSize: 12.5),
           ),
           const SizedBox(height: 18),
-          const Text(
-            'No drawings found',
-            style: TextStyle(color: StudioTheme.textPrimary, fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Create a new project or import an SVG file to start drawing with your S Pen.',
-            style: TextStyle(color: StudioTheme.textSecondary, fontSize: 13),
-          ),
-          const SizedBox(height: 22),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
               backgroundColor: StudioTheme.accentAmber,
               foregroundColor: StudioTheme.obsidianVoid,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
             ),
-            icon: const Icon(Icons.add),
-            label: const Text('Create First Drawing', style: TextStyle(fontWeight: FontWeight.w900)),
+            icon: const Icon(Icons.add, size: 16),
+            label: const Text('New File', style: TextStyle(fontWeight: FontWeight.w700)),
             onPressed: () => _createNewProject(),
           ),
         ],
@@ -714,12 +837,12 @@ class _HomeScreenState extends State<HomeScreen> {
         final cols = constraints.maxWidth > 1100 ? 4 : (constraints.maxWidth > 750 ? 3 : 2);
 
         return GridView.builder(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: cols,
             crossAxisSpacing: 16,
             mainAxisSpacing: 16,
-            childAspectRatio: 1.15,
+            childAspectRatio: 1.18,
           ),
           itemCount: projects.length,
           itemBuilder: (context, index) {
@@ -769,8 +892,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           decoration: BoxDecoration(
                             color: previewDoc?.background != null
                                 ? Color(previewDoc!.background!.value)
-                                : Colors.white,
-                            borderRadius: BorderRadius.circular(4),
+                                : StudioTheme.obsidianSurface,
+                            borderRadius: BorderRadius.circular(5),
                             border: Border.all(color: StudioTheme.obsidianBorderBright),
                           ),
                           clipBehavior: Clip.hardEdge,
@@ -793,7 +916,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               : const Center(
                                   child: Icon(
                                     Icons.draw_outlined,
-                                    size: 26,
+                                    size: 24,
                                     color: StudioTheme.textMuted,
                                   ),
                                 ),
@@ -837,7 +960,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
             // Card Footer
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
               decoration: const BoxDecoration(
                 border: Border(top: BorderSide(color: StudioTheme.obsidianBorder)),
               ),
@@ -851,7 +974,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           project.name,
                           style: const TextStyle(
                             color: StudioTheme.textPrimary,
-                            fontSize: 13,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.w600,
                           ),
                           maxLines: 1,
@@ -859,14 +982,16 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${docW.toInt()}×${docH.toInt()}  •  $updatedStr',
-                          style: const TextStyle(color: StudioTheme.textMuted, fontSize: 11),
+                          '${docW.toInt()}×${docH.toInt()}  •  $elementCount ${elementCount == 1 ? 'layer' : 'layers'}  •  $updatedStr',
+                          style: const TextStyle(color: StudioTheme.textMuted, fontSize: 10.5),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ],
                     ),
                   ),
                   PopupMenuButton<String>(
-                    icon: const Icon(Icons.more_vert, size: 18, color: StudioTheme.textSecondary),
+                    icon: const Icon(Icons.more_vert, size: 17, color: StudioTheme.textSecondary),
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(),
                     onSelected: (val) {

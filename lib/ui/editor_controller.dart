@@ -12,7 +12,16 @@ enum EditorTool {
   eraser,
   rectangle,
   ellipse,
+  star,
   text,
+}
+
+/// Linearity Move-inspired workspace mode switcher:
+/// - [design]: Full-screen vector canvas (timeline auto-collapses for maximum S Pen space).
+/// - [animate]: Multi-track keyframe dope-sheet expanded + on-canvas motion trajectory paths + Auto-Key.
+enum WorkspaceMode {
+  design,
+  animate,
 }
 
 enum TransformMode {
@@ -130,6 +139,16 @@ class EditorController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Live 120Hz Performance & Framerate Telemetry HUD overlay toggle.
+  bool showPerformanceHud = false;
+  void togglePerformanceHud() {
+    showPerformanceHud = !showPerformanceHud;
+    notifyListeners();
+  }
+
+  /// Last measured scene graph evaluation time in microseconds (`evaluateAt`).
+  int lastEvalMicroseconds = 0;
+
   /// Generates a unique node ID guaranteed not to collide with any ID in the document.
   String nextId() {
     String id;
@@ -181,7 +200,42 @@ class EditorController extends ChangeNotifier {
 
   // --- Brush / Style Settings ---
   double brushSize = 8.0;
-  RgbaColor primaryColor = const RgbaColor(0xFF000000);
+  /// Infinite Design streamline stabilizer (0.0 = raw input, 1.0 = max stabilization).
+  double penStreamline = 0.5;
+  RgbaColor primaryColor = const RgbaColor(0xFF22D3EE);
+
+  void setPenStreamline(double val) {
+    final clamped = val.clamp(0.0, 0.95);
+    if ((penStreamline - clamped).abs() > 1e-3) {
+      penStreamline = clamped;
+      notifyListeners();
+    }
+  }
+
+  // --- Linearity Move Workspace Mode & Rive Auto-Key ---
+  WorkspaceMode _workspaceMode = WorkspaceMode.animate;
+  WorkspaceMode get workspaceMode => _workspaceMode;
+
+  void setWorkspaceMode(WorkspaceMode mode) {
+    if (_workspaceMode == mode) return;
+    _workspaceMode = mode;
+    if (mode == WorkspaceMode.design) {
+      isTimelineCollapsed = true;
+    } else {
+      isTimelineCollapsed = false;
+      _currentTool = EditorTool.select;
+    }
+    notifyListeners();
+  }
+
+  /// Rive-style explicit Auto-Key recording flag.
+  /// When enabled and [currentTime] > 0, transforming or recoloring any node on the canvas
+  /// automatically records keyframes (and auto-pins the 0.0s rest pose on a track's first keyframe).
+  bool autoKeyEnabled = true;
+  void toggleAutoKey() {
+    autoKeyEnabled = !autoKeyEnabled;
+    notifyListeners();
+  }
 
   /// When true, finger touch navigates/pans/zooms/selects while the stylus draws.
   bool penOnlyMode = true;
@@ -269,6 +323,7 @@ class EditorController extends ChangeNotifier {
 
   void toggleTimelineCollapsed() {
     isTimelineCollapsed = !isTimelineCollapsed;
+    _workspaceMode = isTimelineCollapsed ? WorkspaceMode.design : WorkspaceMode.animate;
     notifyListeners();
   }
 
@@ -353,12 +408,31 @@ class EditorController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Document? _cachedEvalSourceDoc;
+  double _cachedEvalTime = -1.0;
+  Document? _cachedEvalResult;
+
   /// Returns the document evaluated at the current animation time.
+  /// Cached in O(1) per (document, _currentTime) pair so multiple UI panels
+  /// reading [renderedDocument] in the same frame do not re-evaluate tracks.
   Document get renderedDocument {
-    if (_currentTime == 0.0 && document.animations.isEmpty) {
-      return document;
+    final doc = document;
+    if (_currentTime == 0.0 && doc.animations.isEmpty) {
+      return doc;
     }
-    return evaluateAt(document, _currentTime);
+    if (identical(_cachedEvalSourceDoc, doc) &&
+        (_cachedEvalTime - _currentTime).abs() < 1e-9 &&
+        _cachedEvalResult != null) {
+      return _cachedEvalResult!;
+    }
+    final sw = Stopwatch()..start();
+    final evaluated = evaluateAt(doc, _currentTime);
+    sw.stop();
+    lastEvalMicroseconds = sw.elapsedMicroseconds;
+    _cachedEvalSourceDoc = doc;
+    _cachedEvalTime = _currentTime;
+    _cachedEvalResult = evaluated;
+    return evaluated;
   }
 
   /// Returns evaluated previous and next frame documents when [onionSkinEnabled] is true.
@@ -922,7 +996,8 @@ class EditorController extends ChangeNotifier {
   }
 
   /// Updates an animatable property on [nodeId], automatically recording a keyframe
-  /// if [currentTime] > 0 and the node already has an animation track for [property] (or any track).
+  /// if [currentTime] > 0 and ([autoKeyEnabled] is true or the node already has an animation track).
+  /// Also pins the node's initial rest pose at `t = 0.0s` when creating a track's very first keyframe at `t > 0`.
   void updateAnimatableProperty(
     String nodeId,
     AnimProperty property,
@@ -934,14 +1009,35 @@ class EditorController extends ChangeNotifier {
   }) {
     if (!document.contains(nodeId)) return;
     final hasAnimations = document.animations.containsKey(nodeId);
-    if (_currentTime > 0 && hasAnimations) {
-      final cmd = SetTrackCommand.setKeyframe(
-        document,
-        nodeId,
-        property,
-        Keyframe(_currentTime, value),
+    if (_currentTime > 0 && (autoKeyEnabled || hasAnimations)) {
+      final baseNode = document.findById(nodeId);
+      final existingTrack = document.animations[nodeId]?.tracks[property];
+      var updatedTrack = existingTrack ?? Track(property, const []);
+
+      if ((existingTrack == null || existingTrack.isEmpty) && baseNode != null) {
+        final restVal = readProperty(baseNode, property);
+        if (restVal != null) {
+          updatedTrack = updatedTrack.upsert(
+            Keyframe(0.0, restVal, easing: Easing.easeInOut),
+          );
+        }
+      }
+
+      updatedTrack = updatedTrack.upsert(
+        Keyframe(_currentTime, value, easing: Easing.easeInOut),
       );
-      execute(cmd, merge: merge);
+
+      execute(
+        SetTrackCommand(
+          nodeId,
+          property,
+          existingTrack,
+          updatedTrack,
+          label: label,
+          mergeKey: mergeKey,
+        ),
+        merge: merge,
+      );
       return;
     }
     updateNode(
@@ -951,6 +1047,87 @@ class EditorController extends ChangeNotifier {
       mergeKey: mergeKey,
       merge: merge,
     );
+  }
+
+  /// Vector Ink-inspired action: Converts any selected primitive [RectNode] or [EllipseNode]
+  /// into an editable [PathNode] and activates [EditorTool.nodeEdit] so individual vertices can be pulled.
+  void convertSelectedToPath() {
+    if (_selectedNodeIds.isEmpty) return;
+    final commands = <Command>[];
+    for (final id in _selectedNodeIds.toList()) {
+      final node = document.findById(id);
+      if (node is RectNode || node is EllipseNode) {
+        final shape = node as ShapeNode;
+        final pathNode = PathNode(
+          id: shape.id,
+          name: shape.name.isNotEmpty ? '${shape.name} Path' : 'Vector Path',
+          transform: shape.transform,
+          opacity: shape.opacity,
+          visible: shape.visible,
+          locked: shape.locked,
+          style: shape.style,
+          path: shape.toPath(),
+        );
+        commands.add(UpdateNodeCommand(shape, pathNode, label: 'Convert to Path'));
+      }
+    }
+    if (commands.isNotEmpty) {
+      execute(BatchCommand('Convert to Path', commands), merge: false);
+      _currentTool = EditorTool.nodeEdit;
+      notifyListeners();
+    }
+  }
+
+  /// Vector Ink / Linearity Curve action: Simplifies selected [PathNode] vertices using RDP decimation.
+  void simplifySelectedPath({double tolerance = 1.6}) {
+    if (_selectedNodeIds.isEmpty) return;
+    final commands = <Command>[];
+    for (final id in _selectedNodeIds) {
+      final node = document.findById(id);
+      if (node is PathNode) {
+        final simplified = node.path.simplify(tolerance: tolerance);
+        if (simplified != node.path) {
+          commands.add(
+            UpdateNodeCommand(
+              node,
+              node.copyWith(path: simplified, clearSamples: true),
+              label: 'Simplify Path',
+            ),
+          );
+        }
+      }
+    }
+    if (commands.isNotEmpty) {
+      execute(BatchCommand('Simplify Path', commands), merge: false);
+    }
+  }
+
+  /// Flips selected elements horizontally or vertically around their local bounding center.
+  void flipSelected({required bool horizontal}) {
+    if (_selectedNodeIds.isEmpty) return;
+    final commands = <Command>[];
+    for (final id in _selectedNodeIds) {
+      final node = document.findById(id);
+      if (node == null) continue;
+      final b = node.localBounds;
+      final pivoted = node.transform.withOrigin(b.center);
+      final flipped = horizontal
+          ? pivoted.copyWith(scaleX: -pivoted.scaleX)
+          : pivoted.copyWith(scaleY: -pivoted.scaleY);
+      commands.add(
+        UpdateNodeCommand(
+          node,
+          node.withBase(transform: flipped),
+          label: horizontal ? 'Flip Horizontal' : 'Flip Vertical',
+        ),
+      );
+    }
+    if (commands.isNotEmpty) {
+      execute(
+        BatchCommand(horizontal ? 'Flip Horizontal' : 'Flip Vertical', commands),
+        merge: false,
+      );
+    }
   }
 
   /// Dynamically re-fits a freehand [PathNode] that retains raw stylus [samples]
@@ -1282,6 +1459,8 @@ class EditorController extends ChangeNotifier {
     final path = strokeSamplesToPathData(
       _activeStroke,
       size: brushSize,
+      streamline: penStreamline,
+      smoothing: (0.3 + penStreamline * 0.5).clamp(0.1, 0.9),
     );
 
     if (!path.isEmpty) {
@@ -1388,6 +1567,29 @@ class EditorController extends ChangeNotifier {
               fill: primaryColor,
               stroke: RgbaColor.black,
               strokeWidth: 2,
+            ),
+          );
+        } else if (_currentTool == EditorTool.star) {
+          final cx = left + width / 2;
+          final cy = top + height / 2;
+          final outerR = math.min(width, height) / 2;
+          final innerR = outerR * 0.45;
+          node = PathNode(
+            id: nextId(),
+            name: 'Star Badge',
+            transform: Transform2D(originX: cx, originY: cy),
+            path: PathData.starPolygon(
+              cx: cx,
+              cy: cy,
+              outerRadius: outerR,
+              innerRadius: innerR,
+              points: 5,
+            ),
+            style: ShapeStyle(
+              fill: primaryColor,
+              stroke: const RgbaColor(0xFF0D1014),
+              strokeWidth: 2,
+              strokeJoin: StrokeJoin.round,
             ),
           );
         }
@@ -1628,41 +1830,42 @@ class EditorController extends ChangeNotifier {
 
     final nodeId = transformDragNodeId!;
     final hasAnimations = document.animations.containsKey(nodeId);
-    if (_currentTime > 0 && hasAnimations) {
+    if (_currentTime > 0 && (autoKeyEnabled || hasAnimations)) {
+      final baseNode = document.findById(nodeId);
+      final existingAnim = document.animations[nodeId];
       final commands = <Command>[];
+
+      void keyWithRestFallback(AnimProperty prop, double restVal, double curVal) {
+        final existingTrack = existingAnim?.tracks[prop];
+        var updatedTrack = existingTrack ?? Track(prop, const []);
+        if (existingTrack == null || existingTrack.isEmpty) {
+          updatedTrack = updatedTrack.upsert(
+            Keyframe(0.0, restVal, easing: Easing.easeInOut),
+          );
+        }
+        updatedTrack = updatedTrack.upsert(
+          Keyframe(_currentTime, curVal, easing: Easing.easeInOut),
+        );
+        commands.add(
+          SetTrackCommand(
+            nodeId,
+            prop,
+            existingTrack,
+            updatedTrack,
+            label: 'Auto-Key $prop',
+          ),
+        );
+      }
+
+      final restT = baseNode?.transform ?? initial;
       if (transformMode == TransformMode.translate) {
-        commands.add(SetTrackCommand.setKeyframe(
-          document,
-          nodeId,
-          AnimProperty.x,
-          Keyframe(_currentTime, updatedTransform.x),
-        ));
-        commands.add(SetTrackCommand.setKeyframe(
-          document,
-          nodeId,
-          AnimProperty.y,
-          Keyframe(_currentTime, updatedTransform.y),
-        ));
+        keyWithRestFallback(AnimProperty.x, restT.x, updatedTransform.x);
+        keyWithRestFallback(AnimProperty.y, restT.y, updatedTransform.y);
       } else if (transformMode == TransformMode.rotate) {
-        commands.add(SetTrackCommand.setKeyframe(
-          document,
-          nodeId,
-          AnimProperty.rotation,
-          Keyframe(_currentTime, updatedTransform.rotation),
-        ));
+        keyWithRestFallback(AnimProperty.rotation, restT.rotation, updatedTransform.rotation);
       } else if (transformMode == TransformMode.scale) {
-        commands.add(SetTrackCommand.setKeyframe(
-          document,
-          nodeId,
-          AnimProperty.scaleX,
-          Keyframe(_currentTime, updatedTransform.scaleX),
-        ));
-        commands.add(SetTrackCommand.setKeyframe(
-          document,
-          nodeId,
-          AnimProperty.scaleY,
-          Keyframe(_currentTime, updatedTransform.scaleY),
-        ));
+        keyWithRestFallback(AnimProperty.scaleX, restT.scaleX, updatedTransform.scaleX);
+        keyWithRestFallback(AnimProperty.scaleY, restT.scaleY, updatedTransform.scaleY);
       }
       if (commands.isNotEmpty) {
         execute(

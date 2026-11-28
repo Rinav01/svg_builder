@@ -87,8 +87,12 @@ class LottieExporter {
     Matrix2D parentTransform = Matrix2D.identity,
   }) {
     final t = node.transform;
+    final parentDecomposed = Transform2D.fromMatrix(parentTransform);
     final parentTx = parentTransform.e;
     final parentTy = parentTransform.f;
+    final parentRot = parentDecomposed.rotation;
+    final parentSx = parentDecomposed.scaleX;
+    final parentSy = parentDecomposed.scaleY;
 
     // Base position incorporates node.transform + node-specific offsets if any
     final baseX = t.x;
@@ -125,12 +129,12 @@ class LottieExporter {
     if (rotTrack != null && rotTrack.keyframes.isNotEmpty) {
       rot = {
         'a': 1,
-        'k': _animatedScalar(rotTrack, t.rotation, fps),
+        'k': _animatedScalar(rotTrack, t.rotation, fps, offset: parentRot),
       };
     } else {
       rot = {
         'a': 0,
-        'k': t.rotation,
+        'k': t.rotation + parentRot,
       };
     }
 
@@ -141,12 +145,22 @@ class LottieExporter {
     if (scaleTrackX != null || scaleTrackY != null) {
       scale = {
         'a': 1,
-        'k': _animatedVector2(scaleTrackX, scaleTrackY, t.scaleX, t.scaleY, fps, multiplier: 100.0, zValue: 100.0),
+        'k': _animatedVector2(
+          scaleTrackX,
+          scaleTrackY,
+          t.scaleX,
+          t.scaleY,
+          fps,
+          multiplier: 100.0,
+          scaleFactorX: parentSx,
+          scaleFactorY: parentSy,
+          zValue: 100.0,
+        ),
       };
     } else {
       scale = {
         'a': 0,
-        'k': [t.scaleX * 100, t.scaleY * 100, 100],
+        'k': [t.scaleX * parentSx * 100, t.scaleY * parentSy * 100, 100],
       };
     }
 
@@ -299,28 +313,73 @@ class LottieExporter {
   }
 
   static Map<String, dynamic> _pathDataToLottieShape(PathData path) {
-    final polylines = path.flatten(tolerance: 0.5);
-    final pts = polylines.isNotEmpty ? polylines.first.points : <Vec2>[];
-
     final v = <List<double>>[];
     final inTangents = <List<double>>[];
     final outTangents = <List<double>>[];
+    var closed = false;
 
-    for (final p in pts) {
-      v.add([p.x, p.y]);
-      inTangents.add([0.0, 0.0]);
-      outTangents.add([0.0, 0.0]);
+    for (final seg in path.segments) {
+      switch (seg) {
+        case MoveTo(:final point):
+          if (v.isEmpty) {
+            v.add([point.x, point.y]);
+            inTangents.add([0.0, 0.0]);
+            outTangents.add([0.0, 0.0]);
+          }
+        case LineTo(:final point):
+          v.add([point.x, point.y]);
+          inTangents.add([0.0, 0.0]);
+          outTangents.add([0.0, 0.0]);
+        case QuadTo(:final control, :final point):
+          if (v.isNotEmpty) {
+            final prev = Vec2(v.last[0], v.last[1]);
+            final c1 = prev + (control - prev) * (2.0 / 3.0);
+            final c2 = point + (control - point) * (2.0 / 3.0);
+            outTangents[outTangents.length - 1] = [c1.x - prev.x, c1.y - prev.y];
+            v.add([point.x, point.y]);
+            inTangents.add([c2.x - point.x, c2.y - point.y]);
+            outTangents.add([0.0, 0.0]);
+          }
+        case CubicTo(:final control1, :final control2, :final point):
+          if (v.isNotEmpty) {
+            final prev = Vec2(v.last[0], v.last[1]);
+            outTangents[outTangents.length - 1] = [control1.x - prev.x, control1.y - prev.y];
+            v.add([point.x, point.y]);
+            inTangents.add([control2.x - point.x, control2.y - point.y]);
+            outTangents.add([0.0, 0.0]);
+          }
+        case ClosePath():
+          closed = true;
+      }
+    }
+
+    // If a closed cubic loop ends at the exact start vertex, merge first & last tangent pair
+    if (closed && v.length >= 2) {
+      final first = v.first;
+      final last = v.last;
+      if ((first[0] - last[0]).abs() < 1e-4 && (first[1] - last[1]).abs() < 1e-4) {
+        inTangents[0] = inTangents.last;
+        v.removeLast();
+        inTangents.removeLast();
+        outTangents.removeLast();
+      }
     }
 
     return {
-      'c': polylines.isNotEmpty && polylines.first.closed,
+      'c': closed,
       'i': inTangents,
       'o': outTangents,
       'v': v,
     };
   }
 
-  static List<Map<String, dynamic>> _animatedScalar(Track track, double baseValue, double fps, {double multiplier = 1.0}) {
+  static List<Map<String, dynamic>> _animatedScalar(
+    Track track,
+    double baseValue,
+    double fps, {
+    double multiplier = 1.0,
+    double offset = 0.0,
+  }) {
     final result = <Map<String, dynamic>>[];
     final keyframes = track.keyframes;
 
@@ -328,12 +387,12 @@ class LottieExporter {
       final k = keyframes[i];
       final item = <String, dynamic>{
         't': (k.time * fps).round(),
-        's': [k.value * multiplier],
+        's': [(k.value + offset) * multiplier],
       };
 
       if (i < keyframes.length - 1) {
         final nextK = keyframes[i + 1];
-        item['e'] = [nextK.value * multiplier];
+        item['e'] = [(nextK.value + offset) * multiplier];
         if (k.easing.hold) {
           item['h'] = 1;
         } else {
@@ -383,6 +442,8 @@ class LottieExporter {
     double baseY,
     double fps, {
     double multiplier = 1.0,
+    double scaleFactorX = 1.0,
+    double scaleFactorY = 1.0,
     double zValue = 0.0,
     double offsetX = 0.0,
     double offsetY = 0.0,
@@ -396,8 +457,8 @@ class LottieExporter {
 
     for (var i = 0; i < sortedTimes.length; i++) {
       final t = sortedTimes[i];
-      final currentX = ((trackX?.valueAt(t) ?? baseX) + offsetX) * multiplier;
-      final currentY = ((trackY?.valueAt(t) ?? baseY) + offsetY) * multiplier;
+      final currentX = ((trackX?.valueAt(t) ?? baseX) * scaleFactorX + offsetX) * multiplier;
+      final currentY = ((trackY?.valueAt(t) ?? baseY) * scaleFactorY + offsetY) * multiplier;
 
       final item = <String, dynamic>{
         't': (t * fps).round(),
@@ -406,8 +467,8 @@ class LottieExporter {
 
       if (i < sortedTimes.length - 1) {
         final nextT = sortedTimes[i + 1];
-        final nextX = ((trackX?.valueAt(nextT) ?? baseX) + offsetX) * multiplier;
-        final nextY = ((trackY?.valueAt(nextT) ?? baseY) + offsetY) * multiplier;
+        final nextX = ((trackX?.valueAt(nextT) ?? baseX) * scaleFactorX + offsetX) * multiplier;
+        final nextY = ((trackY?.valueAt(nextT) ?? baseY) * scaleFactorY + offsetY) * multiplier;
         item['e'] = [nextX, nextY, zValue];
 
         // Easing from keyframe on trackX or trackY at this time

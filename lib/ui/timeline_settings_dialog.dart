@@ -113,18 +113,18 @@ class _TimelineSettingsDialogState extends State<TimelineSettingsDialog> {
                     style: const TextStyle(color: Colors.white, fontSize: 14),
                     decoration: InputDecoration(
                       filled: true,
-                      fillColor: const Color(0xFF141414),
+                      fillColor: StudioTheme.obsidianVoid,
                       contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(6),
-                        borderSide: const BorderSide(color: Colors.white12),
+                        borderSide: const BorderSide(color: StudioTheme.obsidianBorder),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(6),
-                        borderSide: const BorderSide(color: Colors.white12),
+                        borderSide: const BorderSide(color: StudioTheme.obsidianBorder),
                       ),
                       suffixText: 's',
-                      suffixStyle: const TextStyle(color: Colors.white38),
+                      suffixStyle: const TextStyle(color: StudioTheme.textMuted),
                     ),
                     onChanged: (_) => setState(() {}),
                   ),
@@ -157,29 +157,29 @@ class _TimelineSettingsDialogState extends State<TimelineSettingsDialog> {
                 const Spacer(),
                 Text(
                   '$totalFrames frames',
-                  style: const TextStyle(color: Colors.blueAccent, fontSize: 12, fontWeight: FontWeight.bold),
+                  style: const TextStyle(color: StudioTheme.accentCyanBright, fontSize: 12, fontWeight: FontWeight.bold),
                 ),
               ],
             ),
             const SizedBox(height: 16),
 
-            const Divider(color: Colors.white12),
+            const Divider(color: StudioTheme.obsidianBorder),
 
             // Toggles (Loop & Snap)
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Loop Playback', style: TextStyle(color: Colors.white, fontSize: 13)),
-              subtitle: const Text('Automatically restart playback at 0s', style: TextStyle(color: Colors.white38, fontSize: 11)),
+              title: const Text('Loop Playback', style: TextStyle(color: StudioTheme.textPrimary, fontSize: 13)),
+              subtitle: const Text('Automatically restart playback at 0s', style: TextStyle(color: StudioTheme.textMuted, fontSize: 11)),
               value: _loop,
-              activeThumbColor: Colors.blueAccent,
+              activeThumbColor: StudioTheme.accentCyanBright,
               onChanged: (val) => setState(() => _loop = val),
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Snap to Exact Frames', style: TextStyle(color: Colors.white, fontSize: 13)),
-              subtitle: const Text('Keyframe dragging and scrubbing snap to frame ticks', style: TextStyle(color: Colors.white38, fontSize: 11)),
+              title: const Text('Snap to Exact Frames', style: TextStyle(color: StudioTheme.textPrimary, fontSize: 13)),
+              subtitle: const Text('Keyframe dragging and scrubbing snap to frame ticks', style: TextStyle(color: StudioTheme.textMuted, fontSize: 11)),
               value: _snap,
-              activeThumbColor: Colors.blueAccent,
+              activeThumbColor: StudioTheme.accentCyanBright,
               onChanged: (val) => setState(() => _snap = val),
             ),
             const SizedBox(height: 16),
@@ -221,11 +221,11 @@ class _TimelineSettingsDialogState extends State<TimelineSettingsDialog> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
         decoration: BoxDecoration(
-          color: const Color(0xFF2C2C2C),
+          color: StudioTheme.obsidianSurface,
           borderRadius: BorderRadius.circular(4),
-          border: Border.all(color: Colors.white12),
+          border: Border.all(color: StudioTheme.obsidianBorder),
         ),
-        child: Text(label, style: const TextStyle(color: Colors.white70, fontSize: 11)),
+        child: Text(label, style: const TextStyle(color: StudioTheme.textSecondary, fontSize: 11)),
       ),
     );
   }
@@ -237,13 +237,13 @@ class _TimelineSettingsDialogState extends State<TimelineSettingsDialog> {
         '$fpsVal',
         style: TextStyle(
           fontSize: 12,
-          color: isSelected ? Colors.white : Colors.white70,
+          color: isSelected ? StudioTheme.obsidianVoid : StudioTheme.textSecondary,
           fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
         ),
       ),
       selected: isSelected,
-      selectedColor: Colors.blueAccent,
-      backgroundColor: const Color(0xFF2C2C2C),
+      selectedColor: StudioTheme.accentCyanBright,
+      backgroundColor: StudioTheme.obsidianSurface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
       onSelected: (_) => setState(() => _fps = fpsVal.toDouble()),

@@ -294,21 +294,30 @@ class RectNode extends ShapeNode {
     double? width,
     double? height,
     double? cornerRadius,
-  }) =>
-      RectNode(
-        id: id,
-        name: name ?? this.name,
-        transform: transform ?? this.transform,
-        opacity: opacity ?? this.opacity,
-        visible: visible ?? this.visible,
-        locked: locked ?? this.locked,
-        style: style ?? this.style,
-        x: x ?? this.x,
-        y: y ?? this.y,
-        width: width ?? this.width,
-        height: height ?? this.height,
-        cornerRadius: cornerRadius ?? this.cornerRadius,
-      );
+  }) {
+    final next = RectNode(
+      id: id,
+      name: name ?? this.name,
+      transform: transform ?? this.transform,
+      opacity: opacity ?? this.opacity,
+      visible: visible ?? this.visible,
+      locked: locked ?? this.locked,
+      style: style ?? this.style,
+      x: x ?? this.x,
+      y: y ?? this.y,
+      width: width ?? this.width,
+      height: height ?? this.height,
+      cornerRadius: cornerRadius ?? this.cornerRadius,
+    );
+    // Preserve cached PathData across transform/style animations when geometry is unchanged!
+    if (x == null && y == null && width == null && height == null && cornerRadius == null) {
+      final cached = _rectPathCache[this];
+      if (cached != null) {
+        _rectPathCache[next] = cached;
+      }
+    }
+    return next;
+  }
 }
 
 class EllipseNode extends ShapeNode {
@@ -374,20 +383,29 @@ class EllipseNode extends ShapeNode {
     double? cy,
     double? rx,
     double? ry,
-  }) =>
-      EllipseNode(
-        id: id,
-        name: name ?? this.name,
-        transform: transform ?? this.transform,
-        opacity: opacity ?? this.opacity,
-        visible: visible ?? this.visible,
-        locked: locked ?? this.locked,
-        style: style ?? this.style,
-        cx: cx ?? this.cx,
-        cy: cy ?? this.cy,
-        rx: rx ?? this.rx,
-        ry: ry ?? this.ry,
-      );
+  }) {
+    final next = EllipseNode(
+      id: id,
+      name: name ?? this.name,
+      transform: transform ?? this.transform,
+      opacity: opacity ?? this.opacity,
+      visible: visible ?? this.visible,
+      locked: locked ?? this.locked,
+      style: style ?? this.style,
+      cx: cx ?? this.cx,
+      cy: cy ?? this.cy,
+      rx: rx ?? this.rx,
+      ry: ry ?? this.ry,
+    );
+    // Preserve cached PathData across transform/style animations when geometry is unchanged!
+    if (cx == null && cy == null && rx == null && ry == null) {
+      final cached = _ellipsePathCache[this];
+      if (cached != null) {
+        _ellipsePathCache[next] = cached;
+      }
+    }
+    return next;
+  }
 }
 
 /// Single-line text label. [x], [y] is the baseline start (SVG semantics).

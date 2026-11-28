@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import '../core/core.dart';
 import '../render/document_painter.dart';
 import '../render/selection_overlay_painter.dart';
@@ -46,8 +48,8 @@ class _CanvasViewState extends State<CanvasView> {
     final docH = widget.controller.document.height;
     if (docW <= 0 || docH <= 0 || viewW <= 0 || viewH <= 0) return;
 
-    final scaleX = (viewW - 60) / docW;
-    final scaleY = (viewH - 60) / docH;
+    final scaleX = (viewW - 96) / docW;
+    final scaleY = (viewH - 96) / docH;
     final fitScale = math.min(scaleX, scaleY).clamp(0.05, 10.0);
 
     final offsetX = (viewW - docW * fitScale) / 2.0;
@@ -84,6 +86,16 @@ class _CanvasViewState extends State<CanvasView> {
   double _maxTouchTravel = 0.0;
   int _maxMultiTouchesInGesture = 0;
 
+  // Long-press on selected element triggers context menu on touch/stylus
+  Timer? _longPressTimer;
+  Offset? _longPressStartGlobal;
+
+  @override
+  void dispose() {
+    _longPressTimer?.cancel();
+    super.dispose();
+  }
+
   Vec2 _toDocCoords(Offset globalOffset) {
     final renderBox = context.findRenderObject() as RenderBox?;
     final local = renderBox != null
@@ -119,6 +131,7 @@ class _CanvasViewState extends State<CanvasView> {
       }
 
       if (_touchPointers.length >= 2) {
+        _longPressTimer?.cancel();
         if (_activeDrawingPointer != null && !_isDrawingWithStylus) {
           _cancelCurrentDrawing();
         }
@@ -175,9 +188,10 @@ class _CanvasViewState extends State<CanvasView> {
           _promptInsertText(context, docPoint);
         case EditorTool.rectangle:
         case EditorTool.ellipse:
+        case EditorTool.star:
           widget.controller.beginShape(docPoint);
         case EditorTool.select:
-          _handleSelectionDown(docPoint);
+          _handleSelectionDown(docPoint, globalPos: event.position);
         case EditorTool.nodeEdit:
           _handleNodeEditDown(docPoint);
       }
@@ -206,6 +220,12 @@ class _CanvasViewState extends State<CanvasView> {
         _updateMultiTouch();
         return;
       }
+    }
+
+    if (_longPressStartGlobal != null &&
+        (event.position - _longPressStartGlobal!).distance > 10.0) {
+      _longPressTimer?.cancel();
+      _longPressStartGlobal = null;
     }
 
     if (event.pointer != _activeDrawingPointer) return;
@@ -237,6 +257,7 @@ class _CanvasViewState extends State<CanvasView> {
         break;
       case EditorTool.rectangle:
       case EditorTool.ellipse:
+      case EditorTool.star:
         widget.controller.updateShape(docPoint);
       case EditorTool.select:
         if (_isTransformingNode) {
@@ -255,6 +276,8 @@ class _CanvasViewState extends State<CanvasView> {
   }
 
   void _onPointerUp(PointerUpEvent event) {
+    _longPressTimer?.cancel();
+    _longPressStartGlobal = null;
     if (event.kind == PointerDeviceKind.touch) {
       _touchPointers.remove(event.pointer);
       if (_touchPointers.isEmpty) {
@@ -317,6 +340,8 @@ class _CanvasViewState extends State<CanvasView> {
   }
 
   void _onPointerCancel(PointerCancelEvent event) {
+    _longPressTimer?.cancel();
+    _longPressStartGlobal = null;
     _touchPointers.remove(event.pointer);
     if (event.pointer == _activeDrawingPointer) {
       _cancelCurrentDrawing();
@@ -378,6 +403,7 @@ class _CanvasViewState extends State<CanvasView> {
         break;
       case EditorTool.rectangle:
       case EditorTool.ellipse:
+      case EditorTool.star:
         widget.controller.endShape();
       case EditorTool.select:
         if (_isTransformingNode) {
@@ -434,8 +460,19 @@ class _CanvasViewState extends State<CanvasView> {
     widget.controller.updatePathNodeDrag(localPoint);
   }
 
-  void _handleSelectionDown(Vec2 docPoint) {
+  void _handleSelectionDown(Vec2 docPoint, {Offset? globalPos}) {
     final evalDoc = widget.controller.renderedDocument;
+
+    void scheduleLongPressMenu() {
+      if (globalPos == null) return;
+      _longPressTimer?.cancel();
+      _longPressStartGlobal = globalPos;
+      _longPressTimer = Timer(const Duration(milliseconds: 520), () {
+        if (!mounted || widget.controller.selectedNodeIds.isEmpty) return;
+        _cancelCurrentDrawing();
+        _showContextMenu(context, globalPos);
+      });
+    }
 
     // 1. Check if we hit any handle (Scale / Rotate) of an already selected node in evaluated space
     for (final id in widget.controller.selectedNodeIds) {
@@ -473,6 +510,7 @@ class _CanvasViewState extends State<CanvasView> {
         if (hit) {
           _isTransformingNode = true;
           widget.controller.beginTransformDrag(id, docPoint);
+          scheduleLongPressMenu();
           return;
         }
       }
@@ -492,6 +530,7 @@ class _CanvasViewState extends State<CanvasView> {
       }
       _isTransformingNode = true;
       widget.controller.beginTransformDrag(hit.id, docPoint);
+      scheduleLongPressMenu();
     } else {
       // Begin rubber-band marquee selection across empty canvas!
       if (!widget.controller.multiSelectMode) {
@@ -664,11 +703,13 @@ class _CanvasViewState extends State<CanvasView> {
                       ),
                     ),
 
-                    // 2. Screen-Space Selection Handles, Diamond Anchors, Rotation Pill & Smart Guides
+                    // 2. Screen-Space Selection Handles, On-Canvas Motion Trajectory Paths & Smart Guides
                     RepaintBoundary(
                       child: CustomPaint(
                         painter: SelectionOverlayPainter(
                           document: renderedDoc,
+                          baseDocument: widget.controller.document,
+                          showMotionPaths: widget.controller.workspaceMode == WorkspaceMode.animate,
                           selectedNodeIds: widget.controller.selectedNodeIds,
                           isNodeEditMode: widget.controller.currentTool == EditorTool.nodeEdit,
                           viewportOffset: _viewportOffset,
@@ -678,6 +719,22 @@ class _CanvasViewState extends State<CanvasView> {
                         ),
                       ),
                     ),
+
+                    // 2b. Infinite Design Precision Pen Stabilizer Pill (when Pen tool is active)
+                    if (widget.controller.currentTool == EditorTool.pen)
+                      Positioned(
+                        left: 14,
+                        top: 12,
+                        child: _buildPenStabilizerPill(),
+                      ),
+
+                    // 2c. Live 120Hz FPS & Frame-Time Performance Telemetry HUD
+                    if (widget.controller.showPerformanceHud)
+                      Positioned(
+                        right: 14,
+                        top: 12,
+                        child: _LivePerformanceHudOverlay(controller: widget.controller),
+                      ),
 
                     // 3. Shape Drag Preview Overlay
                     if (widget.controller.shapeDragStart != null &&
@@ -727,10 +784,97 @@ class _CanvasViewState extends State<CanvasView> {
     );
   }
 
+  Widget _buildPenStabilizerPill() {
+    final sizePx = widget.controller.brushSize.round();
+    final smoothPct = (widget.controller.penStreamline * 100).round();
+
+    return Container(
+      height: 34,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: StudioTheme.obsidianSurface,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: StudioTheme.obsidianBorderBright),
+        boxShadow: const [
+          BoxShadow(color: Colors.black45, blurRadius: 8, offset: Offset(0, 2)),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.edit_outlined, size: 14, color: StudioTheme.accentCyanBright),
+          const SizedBox(width: 6),
+          Text(
+            'Size ${sizePx}px',
+            style: const TextStyle(
+              color: StudioTheme.textPrimary,
+              fontSize: 11,
+              fontFamily: 'monospace',
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(width: 4),
+          _contextIconBtn(
+            icon: Icons.remove,
+            tooltip: 'Decrease Brush Size',
+            color: StudioTheme.textSecondary,
+            onTap: () {
+              setState(() {
+                widget.controller.brushSize = (widget.controller.brushSize - 2).clamp(1.0, 64.0);
+              });
+            },
+          ),
+          _contextIconBtn(
+            icon: Icons.add,
+            tooltip: 'Increase Brush Size',
+            color: StudioTheme.textSecondary,
+            onTap: () {
+              setState(() {
+                widget.controller.brushSize = (widget.controller.brushSize + 2).clamp(1.0, 64.0);
+              });
+            },
+          ),
+          const VerticalDivider(color: StudioTheme.obsidianBorder, width: 10, indent: 7, endIndent: 7),
+          const Icon(Icons.gesture, size: 13, color: StudioTheme.accentAmberBright),
+          const SizedBox(width: 5),
+          Text(
+            'Stabilizer $smoothPct%',
+            style: const TextStyle(
+              color: StudioTheme.textPrimary,
+              fontSize: 11,
+              fontFamily: 'monospace',
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(width: 4),
+          _contextIconBtn(
+            icon: Icons.remove,
+            tooltip: 'Less Smoothing',
+            color: StudioTheme.textSecondary,
+            onTap: () => widget.controller.setPenStreamline(widget.controller.penStreamline - 0.15),
+          ),
+          _contextIconBtn(
+            icon: Icons.add,
+            tooltip: 'More Smoothing (Infinite Design Streamline)',
+            color: StudioTheme.textSecondary,
+            onTap: () => widget.controller.setPenStreamline(widget.controller.penStreamline + 0.15),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildFloatingContextualBar() {
     final isMulti = widget.controller.selectedNodeIds.length >= 2;
     final hasGroup = widget.controller.selectedNodeIds.any(
       (id) => widget.controller.document.findById(id) is GroupNode,
+    );
+    final canConvertToPath = widget.controller.selectedNodeIds.any((id) {
+      final n = widget.controller.document.findById(id);
+      return n is RectNode || n is EllipseNode;
+    });
+    final hasPathNode = widget.controller.selectedNodeIds.any(
+      (id) => widget.controller.document.findById(id) is PathNode,
     );
 
     return Container(
@@ -751,11 +895,11 @@ class _CanvasViewState extends State<CanvasView> {
           InkWell(
             onTap: () => widget.controller.keyCurrentPoseForSelected(),
             borderRadius: BorderRadius.circular(5),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 8, vertical: 5),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
-                children: const [
+                children: [
                   Icon(Icons.diamond, size: 11, color: StudioTheme.accentAmber),
                   SizedBox(width: 5),
                   Text(
@@ -770,7 +914,68 @@ class _CanvasViewState extends State<CanvasView> {
               ),
             ),
           ),
+          // Vector Ink 1-Tap "To Path" conversion or "Nodes" toggle
+          if (canConvertToPath) ...[
+            const VerticalDivider(color: StudioTheme.obsidianBorder, width: 8, indent: 7, endIndent: 7),
+            InkWell(
+              onTap: widget.controller.convertSelectedToPath,
+              borderRadius: BorderRadius.circular(5),
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.timeline, size: 13, color: StudioTheme.accentCyanBright),
+                    SizedBox(width: 4),
+                    Text(
+                      'To Path',
+                      style: TextStyle(
+                        color: StudioTheme.accentCyanBright,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ] else if (hasPathNode) ...[
+            const VerticalDivider(color: StudioTheme.obsidianBorder, width: 8, indent: 7, endIndent: 7),
+            InkWell(
+              onTap: () {
+                widget.controller.currentTool =
+                    widget.controller.currentTool == EditorTool.nodeEdit
+                        ? EditorTool.select
+                        : EditorTool.nodeEdit;
+              },
+              borderRadius: BorderRadius.circular(5),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.timeline, size: 13, color: StudioTheme.accentCyanBright),
+                    const SizedBox(width: 4),
+                    Text(
+                      widget.controller.currentTool == EditorTool.nodeEdit ? 'Done Nodes' : 'Edit Nodes',
+                      style: const TextStyle(
+                        color: StudioTheme.accentCyanBright,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
           const VerticalDivider(color: StudioTheme.obsidianBorder, width: 8, indent: 7, endIndent: 7),
+          _contextIconBtn(
+            icon: Icons.flip,
+            tooltip: 'Flip Horizontal',
+            color: StudioTheme.textSecondary,
+            onTap: () => widget.controller.flipSelected(horizontal: true),
+          ),
           _contextIconBtn(
             icon: Icons.copy,
             tooltip: 'Duplicate',
@@ -1036,6 +1241,32 @@ class _ShapePreviewPainter extends CustomPainter {
       final rect = Rect.fromLTWH(left, top, width, height);
       canvas.drawOval(rect, paint);
       canvas.drawOval(rect, strokePaint);
+    } else if (tool == EditorTool.star) {
+      final cx = left + width / 2;
+      final cy = top + height / 2;
+      final outerR = math.min(width, height) / 2;
+      final starData = PathData.starPolygon(
+        cx: cx,
+        cy: cy,
+        outerRadius: outerR,
+        innerRadius: outerR * 0.45,
+        points: 5,
+      );
+      final uiPath = Path();
+      for (final seg in starData.segments) {
+        switch (seg) {
+          case MoveTo(:final point):
+            uiPath.moveTo(point.x, point.y);
+          case LineTo(:final point):
+            uiPath.lineTo(point.x, point.y);
+          case ClosePath():
+            uiPath.close();
+          default:
+            break;
+        }
+      }
+      canvas.drawPath(uiPath, paint);
+      canvas.drawPath(uiPath, strokePaint);
     }
 
     canvas.restore();
@@ -1049,5 +1280,146 @@ class _ShapePreviewPainter extends CustomPainter {
         oldDelegate.color != color ||
         oldDelegate.viewportOffset != viewportOffset ||
         oldDelegate.viewportScale != viewportScale;
+  }
+}
+
+/// Real-time 60/120Hz Framerate & Frame-Timing Telemetry HUD for tablet stress benchmarking.
+///
+/// Hooks [SchedulerBinding.instance.addTimingsCallback] to measure true UI build,
+/// GPU rasterization, and scene-graph evaluation durations in milliseconds.
+class _LivePerformanceHudOverlay extends StatefulWidget {
+  const _LivePerformanceHudOverlay({required this.controller});
+
+  final EditorController controller;
+
+  @override
+  State<_LivePerformanceHudOverlay> createState() => _LivePerformanceHudOverlayState();
+}
+
+class _LivePerformanceHudOverlayState extends State<_LivePerformanceHudOverlay> {
+  double _fps = 120.0;
+  double _uiBuildMs = 0.4;
+  double _gpuRasterMs = 0.8;
+  DateTime? _lastFrameTimestamp;
+
+  @override
+  void initState() {
+    super.initState();
+    SchedulerBinding.instance.addTimingsCallback(_onFrameTimings);
+  }
+
+  @override
+  void dispose() {
+    try {
+      SchedulerBinding.instance.removeTimingsCallback(_onFrameTimings);
+    } catch (_) {}
+    super.dispose();
+  }
+
+  void _onFrameTimings(List<FrameTiming> timings) {
+    if (!mounted || timings.isEmpty) return;
+    final last = timings.last;
+    final buildMs = last.buildDuration.inMicroseconds / 1000.0;
+    final rasterMs = last.rasterDuration.inMicroseconds / 1000.0;
+    final totalSpanMs = last.totalSpan.inMicroseconds / 1000.0;
+
+    final now = DateTime.now();
+    var measuredFps = _fps;
+    if (_lastFrameTimestamp != null) {
+      final deltaMs = now.difference(_lastFrameTimestamp!).inMicroseconds / 1000.0;
+      if (deltaMs > 1.0 && deltaMs < 250.0) {
+        final instantFps = (1000.0 / (deltaMs / timings.length)).clamp(1.0, 120.0);
+        measuredFps = _fps * 0.8 + instantFps * 0.2;
+      }
+    } else if (totalSpanMs > 0) {
+      measuredFps = (1000.0 / math.max(8.33, totalSpanMs)).clamp(1.0, 120.0);
+    }
+    _lastFrameTimestamp = now;
+
+    setState(() {
+      _fps = measuredFps;
+      _uiBuildMs = _uiBuildMs * 0.75 + buildMs * 0.25;
+      _gpuRasterMs = _gpuRasterMs * 0.75 + rasterMs * 0.25;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    var nodeCount = 0;
+    for (final n in widget.controller.document.walk()) {
+      if (n is! GroupNode) nodeCount++;
+    }
+    final trackCount = widget.controller.document.animations.values.fold<int>(
+      0,
+      (sum, anim) => sum + anim.tracks.length,
+    );
+    final evalMs = widget.controller.lastEvalMicroseconds / 1000.0;
+    final within120HzBudget = (_uiBuildMs + _gpuRasterMs) <= 8.33;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: StudioTheme.obsidianSurface.withValues(alpha: 0.94),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: within120HzBudget ? StudioTheme.accentCyan : StudioTheme.accentAmber,
+        ),
+        boxShadow: const [
+          BoxShadow(color: Colors.black45, blurRadius: 8, offset: Offset(0, 2)),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 7,
+                height: 7,
+                decoration: BoxDecoration(
+                  color: within120HzBudget ? StudioTheme.successEmerald : StudioTheme.accentAmber,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                '${_fps.toStringAsFixed(0)} FPS  •  ${within120HzBudget ? '120Hz OK' : '60Hz'}',
+                style: const TextStyle(
+                  color: StudioTheme.textPrimary,
+                  fontSize: 11,
+                  fontFamily: 'monospace',
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(width: 8),
+              InkWell(
+                onTap: widget.controller.togglePerformanceHud,
+                child: const Icon(Icons.close, size: 13, color: StudioTheme.textMuted),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'UI: ${_uiBuildMs.toStringAsFixed(2)}ms  |  GPU: ${_gpuRasterMs.toStringAsFixed(2)}ms  |  Eval: ${evalMs.toStringAsFixed(2)}ms',
+            style: const TextStyle(
+              color: StudioTheme.accentCyanBright,
+              fontSize: 10,
+              fontFamily: 'monospace',
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'Scene: $nodeCount vector nodes  •  $trackCount active tracks',
+            style: const TextStyle(
+              color: StudioTheme.textSecondary,
+              fontSize: 10,
+              fontFamily: 'monospace',
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

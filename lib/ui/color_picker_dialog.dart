@@ -162,13 +162,13 @@ class _ColorPickerDialogState extends State<ColorPickerDialog> {
                   Expanded(
                     child: TextField(
                       controller: _hexController,
-                      style: const TextStyle(color: Colors.white, fontFamily: 'monospace', fontSize: 14),
+                      style: const TextStyle(color: StudioTheme.textPrimary, fontFamily: 'monospace', fontSize: 14),
                       decoration: const InputDecoration(
                         labelText: 'Hex Code',
-                        labelStyle: TextStyle(color: Colors.white70, fontSize: 12),
+                        labelStyle: TextStyle(color: StudioTheme.textSecondary, fontSize: 12),
                         isDense: true,
-                        enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
-                        focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: Colors.blueAccent)),
+                        enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: StudioTheme.obsidianBorder)),
+                        focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: StudioTheme.accentCyan)),
                       ),
                       onSubmitted: _applyHex,
                     ),
@@ -218,12 +218,12 @@ class _ColorPickerDialogState extends State<ColorPickerDialog> {
 
               // Saturation slider
               const SizedBox(height: 8),
-              const Text('Saturation', style: TextStyle(color: Colors.white70, fontSize: 12)),
+              const Text('Saturation', style: TextStyle(color: StudioTheme.textSecondary, fontSize: 12)),
               Slider(
                 value: _saturation,
                 min: 0.0,
                 max: 1.0,
-                activeColor: Colors.blueAccent,
+                activeColor: StudioTheme.accentCyan,
                 onChanged: (val) {
                   _saturation = val;
                   _onColorChanged();
@@ -231,12 +231,12 @@ class _ColorPickerDialogState extends State<ColorPickerDialog> {
               ),
 
               // Brightness / Value slider
-              const Text('Brightness', style: TextStyle(color: Colors.white70, fontSize: 12)),
+              const Text('Brightness', style: TextStyle(color: StudioTheme.textSecondary, fontSize: 12)),
               Slider(
                 value: _value,
                 min: 0.0,
                 max: 1.0,
-                activeColor: Colors.blueAccent,
+                activeColor: StudioTheme.accentCyan,
                 onChanged: (val) {
                   _value = val;
                   _onColorChanged();
@@ -244,12 +244,12 @@ class _ColorPickerDialogState extends State<ColorPickerDialog> {
               ),
 
               // Opacity / Alpha slider
-              const Text('Opacity', style: TextStyle(color: Colors.white70, fontSize: 12)),
+              const Text('Opacity', style: TextStyle(color: StudioTheme.textSecondary, fontSize: 12)),
               Slider(
                 value: _alpha,
                 min: 0.0,
                 max: 1.0,
-                activeColor: Colors.blueAccent,
+                activeColor: StudioTheme.accentCyan,
                 onChanged: (val) {
                   _alpha = val;
                   _onColorChanged();

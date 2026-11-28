@@ -283,24 +283,33 @@ class DocumentPainter extends CustomPainter {
   }
 
   void _paintPathNodeHandles(Canvas canvas, PathNode node, Matrix2D fullMatrix) {
+    final tangentPaint = Paint()
+      ..color = const Color(0xFF22D3EE)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.25;
+
     final anchorPaint = Paint()
       ..color = Colors.white
       ..style = PaintingStyle.fill;
     final anchorStroke = Paint()
-      ..color = Colors.blueAccent
+      ..color = const Color(0xFF06B6D4)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.0;
+      ..strokeWidth = 1.5;
 
     final controlPaint = Paint()
-      ..color = Colors.cyanAccent
+      ..color = const Color(0xFFF59E0B)
       ..style = PaintingStyle.fill;
     final controlStroke = Paint()
-      ..color = Colors.black
+      ..color = const Color(0xFF0D1014)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0;
 
     canvas.save();
     canvas.transform(fullMatrix.toMatrix4());
+
+    for (final (anchor, control) in PathNodeEditHelper.getControlTangents(node.path)) {
+      canvas.drawLine(Offset(anchor.x, anchor.y), Offset(control.x, control.y), tangentPaint);
+    }
 
     final handles = PathNodeEditHelper.getHandles(node.path);
     for (final h in handles) {
@@ -309,8 +318,8 @@ class DocumentPainter extends CustomPainter {
         canvas.drawCircle(pos, 5.0, anchorPaint);
         canvas.drawCircle(pos, 5.0, anchorStroke);
       } else {
-        canvas.drawCircle(pos, 3.5, controlPaint);
-        canvas.drawCircle(pos, 3.5, controlStroke);
+        canvas.drawCircle(pos, 3.8, controlPaint);
+        canvas.drawCircle(pos, 3.8, controlStroke);
       }
     }
 

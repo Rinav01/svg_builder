@@ -25,7 +25,7 @@ class _OnboardingGuideDialogState extends State<OnboardingGuideDialog> {
       title: 'S Pen & Stylus Inking',
       subtitle: 'Engineered specifically for active stylus precision and zero-latency sketching.',
       icon: Icons.draw,
-      color: Colors.blueAccent,
+      color: StudioTheme.accentCyanBright,
       bullets: [
         'Hardware Pressure & Tilt dynamically modulate stroke thickness in real-time.',
         'S Pen Side Button or Inverted Eraser Tip automatically switches to stroke eraser.',
@@ -36,18 +36,18 @@ class _OnboardingGuideDialogState extends State<OnboardingGuideDialog> {
       title: 'Two-Finger Navigation',
       subtitle: 'Seamless, high-framerate viewport control without tool switching.',
       icon: Icons.pinch,
-      color: Colors.amberAccent,
+      color: StudioTheme.accentAmberBright,
       bullets: [
         'Two Fingers: Drag anywhere on canvas to pan smoothly.',
         'Pinch to Zoom: Scale from 10% overview to 1000% sub-pixel detail.',
-        'Double-Tap with Two Fingers: Instantly fits the artboard to screen.',
+        'Fit & 1:1 HUD: Tap FIT or 1:1 in the bottom-right pill to frame the stage.',
       ],
     ),
     (
       title: 'Procreate-Style Gestures',
       subtitle: 'Fast muscle memory accelerators for professional tablet illustration.',
       icon: Icons.touch_app,
-      color: Colors.greenAccent,
+      color: StudioTheme.accentCyanBright,
       bullets: [
         'Two-Finger Tap: Instant Undo with single-gesture coalescing.',
         'Three-Finger Tap: Instant Redo.',
@@ -146,7 +146,7 @@ class _OnboardingGuideDialogState extends State<OnboardingGuideDialog> {
                       width: _currentPage == i ? 16 : 6,
                       height: 6,
                       decoration: BoxDecoration(
-                        color: _currentPage == i ? Colors.blueAccent : Colors.white24,
+                        color: _currentPage == i ? StudioTheme.accentCyanBright : StudioTheme.obsidianBorderBright,
                         borderRadius: BorderRadius.circular(3),
                       ),
                     ),

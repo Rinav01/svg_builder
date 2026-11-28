@@ -21,7 +21,36 @@ class PathPointHandle {
 
 /// Helper for sub-segment path point hit-testing, inspection, and manipulation.
 class PathNodeEditHelper {
-  static const double hitRadius = 12.0;
+  static const double hitRadius = 20.0;
+
+  /// Extracts all `(anchor, controlPoint)` tangent line pairs from [path]
+  /// so the node editor overlay can render cubic/quadratic Bezier tangent arms.
+  static List<(Vec2 anchor, Vec2 control)> getControlTangents(PathData path) {
+    final tangents = <(Vec2 anchor, Vec2 control)>[];
+    var currentAnchor = Vec2.zero;
+    var subpathStart = Vec2.zero;
+
+    for (final seg in path.segments) {
+      switch (seg) {
+        case MoveTo(:final point):
+          currentAnchor = point;
+          subpathStart = point;
+        case LineTo(:final point):
+          currentAnchor = point;
+        case QuadTo(:final control, :final point):
+          tangents.add((currentAnchor, control));
+          tangents.add((point, control));
+          currentAnchor = point;
+        case CubicTo(:final control1, :final control2, :final point):
+          tangents.add((currentAnchor, control1));
+          tangents.add((point, control2));
+          currentAnchor = point;
+        case ClosePath():
+          currentAnchor = subpathStart;
+      }
+    }
+    return tangents;
+  }
 
   /// Extracts all editable control points and anchors from [path].
   static List<PathPointHandle> getHandles(PathData path) {

@@ -163,6 +163,29 @@ class PathData {
     ]);
   }
 
+  /// Regular star or polygon with [points] tips centered at ([cx], [cy]).
+  /// When [innerRadius] equals [outerRadius], produces a regular N-sided polygon.
+  factory PathData.starPolygon({
+    required double cx,
+    required double cy,
+    required double outerRadius,
+    required double innerRadius,
+    int points = 5,
+  }) {
+    final n = points.clamp(3, 36);
+    final totalVertices = n * 2;
+    final step = math.pi / n;
+    const startAngle = -math.pi / 2;
+    final pts = <Vec2>[];
+
+    for (var i = 0; i < totalVertices; i++) {
+      final r = i.isEven ? outerRadius : innerRadius;
+      final angle = startAngle + i * step;
+      pts.add(Vec2(cx + r * math.cos(angle), cy + r * math.sin(angle)));
+    }
+    return PathData.polyline(pts, closed: true);
+  }
+
   static const double _kappa = 0.5522847498307936;
 
   static final Expando<Bounds> _boundsCache = Expando<Bounds>('PathData.bounds');
@@ -377,6 +400,61 @@ class PathData {
       }
     }
     return evenOdd ? crossings.isOdd : winding != 0;
+  }
+
+  /// Number of editable anchor vertices in this path.
+  int get anchorCount {
+    var count = 0;
+    for (final s in segments) {
+      if (s is! ClosePath) count++;
+    }
+    return count;
+  }
+
+  /// Simplifies the path geometry using Ramer-Douglas-Peucker (RDP) decimation
+  /// with the given [tolerance] in document units.
+  PathData simplify({double tolerance = 1.5}) {
+    if (segments.length <= 4) return this;
+    final polylines = flatten(tolerance: math.max(0.25, tolerance * 0.35));
+    if (polylines.isEmpty) return this;
+
+    final outSegments = <PathSegment>[];
+    for (final poly in polylines) {
+      final simplified = _rdpSimplifyPoints(poly.points, tolerance);
+      if (simplified.isEmpty) continue;
+      outSegments.add(MoveTo(simplified.first));
+      for (final p in simplified.skip(1)) {
+        outSegments.add(LineTo(p));
+      }
+      if (poly.closed) {
+        outSegments.add(const ClosePath());
+      }
+    }
+    return outSegments.isEmpty ? this : PathData(List.unmodifiable(outSegments));
+  }
+
+  static List<Vec2> _rdpSimplifyPoints(List<Vec2> points, double epsilon) {
+    if (points.length < 3) return points;
+    var maxDist = 0.0;
+    var maxIndex = 0;
+    final start = points.first;
+    final end = points.last;
+
+    for (var i = 1; i < points.length - 1; i++) {
+      final dist = points[i].distanceToSegment(start, end);
+      if (dist > maxDist) {
+        maxDist = dist;
+        maxIndex = i;
+      }
+    }
+
+    if (maxDist > epsilon) {
+      final left = _rdpSimplifyPoints(points.sublist(0, maxIndex + 1), epsilon);
+      final right = _rdpSimplifyPoints(points.sublist(maxIndex), epsilon);
+      return [...left.sublist(0, left.length - 1), ...right];
+    } else {
+      return [start, end];
+    }
   }
 
   @override

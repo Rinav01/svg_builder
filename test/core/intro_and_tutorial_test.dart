@@ -15,8 +15,33 @@ void main() {
       for (final t in [0.0, 0.75, 1.5, 2.25, 3.0]) {
         final evaluated = evaluateAt(doc, t);
         expect(evaluated.findById('intro_amber_nib'), isNotNull);
-        expect(evaluated.findById('intro_cyan_orbit'), isNotNull);
+        final cyanOrbit = evaluated.findById('intro_cyan_orbit') as EllipseNode?;
+        expect(cyanOrbit, isNotNull);
+        expect(cyanOrbit!.style.hasFill, isFalse);
       }
+    });
+
+    test('Hollow stroke-only shapes do not hit-test their hollow interior', () {
+      const hollowRing = EllipseNode(
+        id: 'hollow_ring',
+        cx: 200,
+        cy: 200,
+        rx: 100,
+        ry: 100,
+        style: ShapeStyle(
+          fill: null,
+          stroke: RgbaColor(0xFF06B6D4),
+          strokeWidth: 4,
+        ),
+      );
+      final doc = Document().insertNode(
+        const GroupNode(id: 'layer_1', children: [hollowRing]),
+      );
+
+      // Center of hollow ring (200, 200) should NOT hit the ring!
+      expect(doc.hitTest(const Vec2(200, 200)), isNull);
+      // Perimeter at (300, 200) SHOULD hit the ring stroke!
+      expect(doc.hitTest(const Vec2(300, 200))?.id, 'hollow_ring');
     });
 
     test('All SampleProjectsCatalog templates construct and evaluate without error', () {
@@ -96,6 +121,55 @@ void main() {
       // Undo removes all 5 keyframes in 1 step
       editor.undo();
       expect(editor.document.animations[rectId], isNull);
+      editor.dispose();
+    });
+
+    test('Competitor UX features: StarPolygon, ConvertToPath, SimplifyPath, WorkspaceMode, and Auto-Key', () {
+      final editor = EditorController();
+
+      // 1. Linearity Move WorkspaceMode switch collapses/expands timeline
+      editor.setWorkspaceMode(WorkspaceMode.design);
+      expect(editor.workspaceMode, WorkspaceMode.design);
+      expect(editor.isTimelineCollapsed, isTrue);
+
+      editor.setWorkspaceMode(WorkspaceMode.animate);
+      expect(editor.workspaceMode, WorkspaceMode.animate);
+      expect(editor.isTimelineCollapsed, isFalse);
+
+      // 2. Vector Ink Convert Shape to Editable Path
+      final rectId = editor.insertRectangle(const Vec2(100, 100), const Vec2(220, 200));
+      expect(editor.document.findById(rectId), isA<RectNode>());
+      editor.convertSelectedToPath();
+      expect(editor.document.findById(rectId), isA<PathNode>());
+      expect(editor.currentTool, EditorTool.nodeEdit);
+
+      // 3. StarPolygon generator & RDP Path Simplification
+      final starPath = PathData.starPolygon(
+        cx: 300,
+        cy: 300,
+        outerRadius: 80,
+        innerRadius: 36,
+        points: 5,
+      );
+      expect(starPath.anchorCount, 10);
+      final denseLine = PathData.polyline([
+        for (var i = 0; i <= 20; i++) Vec2(i * 10.0, (i % 2) * 0.2),
+      ]);
+      final simplified = denseLine.simplify(tolerance: 1.5);
+      expect(simplified.anchorCount, lessThan(denseLine.anchorCount));
+
+      // 4. Rive Auto-Key automatically pins 0.0s rest pose and t > 0 keyframe on first property edit
+      editor.seek(1.5);
+      expect(editor.autoKeyEnabled, isTrue);
+      editor.updateAnimatableProperty(
+        rectId,
+        AnimProperty.x,
+        140.0,
+        (n) => n.withBase(transform: n.transform.copyWith(x: 140.0)),
+      );
+      expect(editor.getKeyframe(rectId, AnimProperty.x, 0.0)?.value, 0.0);
+      expect(editor.getKeyframe(rectId, AnimProperty.x, 1.5)?.value, 140.0);
+
       editor.dispose();
     });
   });

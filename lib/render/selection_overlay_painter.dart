@@ -5,9 +5,10 @@ import '../ui/editor_controller.dart';
 import '../ui/theme/studio_theme.dart';
 import '../ui/transform_handles.dart';
 
-/// Paints Figma/Rive-grade screen-space selection bounding boxes, crisp white corner handles
-/// with cyan strokes, a clean top rotation handle, a compact bottom dimension pill,
-/// smart alignment guides, and rubber-band marquee selection.
+/// Paints Figma/Rive/SVGator-grade screen-space selection bounding boxes, on-canvas
+/// motion trajectory curves with velocity dots and keyframe timestamp diamonds,
+/// crisp white corner handles with cyan strokes, a clean top rotation handle,
+/// a compact bottom dimension pill, smart alignment guides, and rubber-band marquee selection.
 class SelectionOverlayPainter extends CustomPainter {
   SelectionOverlayPainter({
     required this.document,
@@ -15,6 +16,8 @@ class SelectionOverlayPainter extends CustomPainter {
     required this.isNodeEditMode,
     required this.viewportOffset,
     required this.viewportScale,
+    this.baseDocument,
+    this.showMotionPaths = true,
     this.smartGuides = const [],
     this.marqueeBounds,
   });
@@ -24,6 +27,8 @@ class SelectionOverlayPainter extends CustomPainter {
   final bool isNodeEditMode;
   final Offset viewportOffset;
   final double viewportScale;
+  final Document? baseDocument;
+  final bool showMotionPaths;
   final List<SmartGuide> smartGuides;
   final Bounds? marqueeBounds;
 
@@ -39,11 +44,143 @@ class SelectionOverlayPainter extends CustomPainter {
     if (smartGuides.isNotEmpty) {
       _paintSmartGuides(canvas);
     }
+    if (showMotionPaths && selectedNodeIds.isNotEmpty && baseDocument != null) {
+      _paintMotionTrajectoryPaths(canvas, baseDocument!);
+    }
     if (selectedNodeIds.isNotEmpty) {
       _paintScreenSpaceSelections(canvas);
     }
     if (marqueeBounds != null && !marqueeBounds!.isEmpty) {
       _paintMarquee(canvas, marqueeBounds!);
+    }
+  }
+
+  /// SVGator & Linearity Move signature feature: Draws the on-canvas motion trajectory curve,
+  /// sub-frame easing velocity dots, and keyframe pose diamonds (`◆ 0.0s`, `◆ 1.5s`) directly
+  /// on the artboard for any selected node with position keyframes.
+  void _paintMotionTrajectoryPaths(Canvas canvas, Document sourceDoc) {
+    final duration = sourceDoc.duration;
+    if (duration <= 0) return;
+
+    final pathPaint = Paint()
+      ..color = StudioTheme.accentCyanBright.withValues(alpha: 0.75)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+
+    final velocityDotPaint = Paint()
+      ..color = StudioTheme.accentCyanBright.withValues(alpha: 0.65)
+      ..style = PaintingStyle.fill;
+
+    final diamondFill = Paint()
+      ..color = StudioTheme.accentAmberBright
+      ..style = PaintingStyle.fill;
+
+    final diamondBorder = Paint()
+      ..color = StudioTheme.obsidianVoid
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4;
+
+    for (final id in selectedNodeIds) {
+      final baseNode = sourceDoc.findById(id);
+      if (baseNode == null) continue;
+      final anim = sourceDoc.animations[id];
+      if (anim == null) continue;
+
+      final trackX = anim.tracks[AnimProperty.x];
+      final trackY = anim.tracks[AnimProperty.y];
+      final hasX = trackX != null && trackX.keyframes.length >= 2;
+      final hasY = trackY != null && trackY.keyframes.length >= 2;
+      if (!hasX && !hasY) continue;
+
+      final b = baseNode.localBounds;
+      if (b.isEmpty) continue;
+      final localCenter = b.center;
+
+      final ancestry = sourceDoc.ancestry(id);
+      final parentMatrix = concatTransforms(ancestry.take(ancestry.length - 1));
+      final baseT = baseNode.transform;
+
+      final keyframeTimes = <double>{
+        if (trackX != null) ...trackX.keyframes.map((k) => k.time),
+        if (trackY != null) ...trackY.keyframes.map((k) => k.time),
+      }.toList()
+        ..sort();
+      if (keyframeTimes.length < 2) continue;
+
+      final tStart = keyframeTimes.first;
+      final tEnd = keyframeTimes.last;
+      if (tEnd <= tStart) continue;
+
+      Offset sampleScreenCenterAt(double t) {
+        final xVal = trackX?.valueAt(t) ?? baseT.x;
+        final yVal = trackY?.valueAt(t) ?? baseT.y;
+        final sampledTransform = baseT.copyWith(x: xVal, y: yVal);
+        final docPt = (parentMatrix * sampledTransform.toMatrix()).apply(localCenter);
+        return _docToScreen(docPt);
+      }
+
+      // 1. Sample trajectory path and velocity dots across 32 sub-steps
+      const steps = 32;
+      final trajectoryPath = Path();
+      final velocityDots = <Offset>[];
+      for (var i = 0; i <= steps; i++) {
+        final t = tStart + (tEnd - tStart) * (i / steps);
+        final pt = sampleScreenCenterAt(t);
+        if (i == 0) {
+          trajectoryPath.moveTo(pt.dx, pt.dy);
+        } else {
+          trajectoryPath.lineTo(pt.dx, pt.dy);
+        }
+        if (i % 2 == 1) {
+          velocityDots.add(pt);
+        }
+      }
+      canvas.drawPath(trajectoryPath, pathPaint);
+
+      for (final dot in velocityDots) {
+        canvas.drawCircle(dot, 2.0, velocityDotPaint);
+      }
+
+      // 2. Draw Amber Keyframe Diamonds + Timestamp Labels at each keyframe stop
+      for (final kt in keyframeTimes) {
+        final pt = sampleScreenCenterAt(kt);
+        const r = 5.5;
+        final diamond = Path()
+          ..moveTo(pt.dx, pt.dy - r)
+          ..lineTo(pt.dx + r, pt.dy)
+          ..lineTo(pt.dx, pt.dy + r)
+          ..lineTo(pt.dx - r, pt.dy)
+          ..close();
+        canvas.drawPath(diamond, diamondFill);
+        canvas.drawPath(diamond, diamondBorder);
+
+        final tp = TextPainter(
+          text: TextSpan(
+            text: '${kt.toStringAsFixed(1)}s',
+            style: const TextStyle(
+              color: StudioTheme.accentAmberBright,
+              fontSize: 9.5,
+              fontFamily: 'monospace',
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+
+        final labelBg = RRect.fromRectAndRadius(
+          Rect.fromLTWH(pt.dx + 8, pt.dy - tp.height / 2 - 2, tp.width + 8, tp.height + 4),
+          const Radius.circular(3.5),
+        );
+        canvas.drawRRect(labelBg, Paint()..color = StudioTheme.obsidianSurface);
+        canvas.drawRRect(
+          labelBg,
+          Paint()
+            ..color = StudioTheme.obsidianBorderBright
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.0,
+        );
+        tp.paint(canvas, Offset(pt.dx + 12, pt.dy - tp.height / 2));
+      }
     }
   }
 
@@ -175,6 +312,11 @@ class SelectionOverlayPainter extends CustomPainter {
   }
 
   void _paintPathNodeHandlesScreenSpace(Canvas canvas, PathNode node, Matrix2D fullMatrix) {
+    final tangentPaint = Paint()
+      ..color = StudioTheme.accentCyanBright.withValues(alpha: 0.75)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.25;
+
     final anchorFill = Paint()
       ..color = Colors.white
       ..style = PaintingStyle.fill;
@@ -186,15 +328,33 @@ class SelectionOverlayPainter extends CustomPainter {
     final controlFill = Paint()
       ..color = StudioTheme.accentAmber
       ..style = PaintingStyle.fill;
+    final controlBorder = Paint()
+      ..color = StudioTheme.obsidianVoid
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.25;
 
+    // 1. Draw tangent arms connecting anchor vertices to their cubic/quadratic control handles
+    final tangents = PathNodeEditHelper.getControlTangents(node.path);
+    for (final (anchor, control) in tangents) {
+      final p1 = _docToScreen(fullMatrix.apply(anchor));
+      final p2 = _docToScreen(fullMatrix.apply(control));
+      canvas.drawLine(p1, p2, tangentPaint);
+    }
+
+    // 2. Draw square anchor vertices and circular amber control points
     final handles = PathNodeEditHelper.getHandles(node.path);
     for (final h in handles) {
       final pos = _docToScreen(fullMatrix.apply(h.position));
       if (h.pointType == PointType.anchor) {
-        canvas.drawCircle(pos, 5.0, anchorFill);
-        canvas.drawCircle(pos, 5.0, anchorBorder);
+        final rect = RRect.fromRectAndRadius(
+          Rect.fromCenter(center: pos, width: 7.5, height: 7.5),
+          const Radius.circular(1.5),
+        );
+        canvas.drawRRect(rect, anchorFill);
+        canvas.drawRRect(rect, anchorBorder);
       } else {
-        canvas.drawCircle(pos, 3.5, controlFill);
+        canvas.drawCircle(pos, 4.2, controlFill);
+        canvas.drawCircle(pos, 4.2, controlBorder);
       }
     }
   }
@@ -222,6 +382,8 @@ class SelectionOverlayPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant SelectionOverlayPainter oldDelegate) {
     return oldDelegate.document != document ||
+        oldDelegate.baseDocument != baseDocument ||
+        oldDelegate.showMotionPaths != showMotionPaths ||
         oldDelegate.selectedNodeIds != selectedNodeIds ||
         oldDelegate.isNodeEditMode != isNodeEditMode ||
         oldDelegate.viewportOffset != viewportOffset ||

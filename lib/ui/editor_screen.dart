@@ -13,6 +13,7 @@ import 'canvas_view.dart';
 import 'color_picker_dialog.dart';
 import 'editor_controller.dart';
 import 'editor_shortcuts.dart';
+import 'export_studio_dialog.dart';
 import 'onboarding_guide_dialog.dart';
 import 'right_sidebar.dart';
 import 'theme/studio_theme.dart';
@@ -150,26 +151,29 @@ class _EditorScreenState extends State<EditorScreen>
     final newName = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF252525),
-        title: const Text('Rename Drawing', style: TextStyle(color: Colors.white, fontSize: 16)),
+        backgroundColor: StudioTheme.obsidianElevated,
+        title: const Text('Rename Drawing', style: TextStyle(color: StudioTheme.textPrimary, fontSize: 15)),
         content: TextField(
           controller: ctrl,
           autofocus: true,
-          style: const TextStyle(color: Colors.white),
+          style: const TextStyle(color: StudioTheme.textPrimary),
           decoration: const InputDecoration(
             hintText: 'Drawing Name',
-            hintStyle: TextStyle(color: Colors.white38),
+            hintStyle: TextStyle(color: StudioTheme.textMuted),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel', style: TextStyle(color: Colors.white60)),
+            child: const Text('Cancel', style: TextStyle(color: StudioTheme.textSecondary)),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.blueAccent),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: StudioTheme.accentCyan,
+              foregroundColor: StudioTheme.obsidianVoid,
+            ),
             onPressed: () => Navigator.pop(context, ctrl.text.trim()),
-            child: const Text('Rename', style: TextStyle(color: Colors.white)),
+            child: const Text('Rename', style: TextStyle(fontWeight: FontWeight.w600)),
           ),
         ],
       ),
@@ -260,13 +264,13 @@ class _EditorScreenState extends State<EditorScreen>
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              backgroundColor: const Color(0xFF252525),
-              title: const Text('Export PNG', style: TextStyle(color: Colors.white, fontSize: 16)),
+              backgroundColor: StudioTheme.obsidianElevated,
+              title: const Text('Export PNG', style: TextStyle(color: StudioTheme.textPrimary, fontSize: 15)),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Resolution Scale', style: TextStyle(color: Colors.white70, fontSize: 13)),
+                  const Text('Resolution Scale', style: TextStyle(color: StudioTheme.textSecondary, fontSize: 12.5)),
                   const SizedBox(height: 8),
                   Row(
                     children: [
@@ -274,8 +278,9 @@ class _EditorScreenState extends State<EditorScreen>
                         Padding(
                           padding: const EdgeInsets.only(right: 8),
                           child: ChoiceChip(
-                            label: Text('${s.toInt()}x (${(_controller.document.width * s).round()}x${(_controller.document.height * s).round()})'),
+                            label: Text('${s.toInt()}x (${(_controller.document.width * s).round()}×${(_controller.document.height * s).round()})'),
                             selected: scale == s,
+                            selectedColor: StudioTheme.accentCyanSurface,
                             onSelected: (selected) {
                               if (selected) setDialogState(() => scale = s);
                             },
@@ -285,9 +290,9 @@ class _EditorScreenState extends State<EditorScreen>
                   ),
                   const SizedBox(height: 16),
                   SwitchListTile(
-                    title: const Text('Transparent Background', style: TextStyle(color: Colors.white, fontSize: 13)),
+                    title: const Text('Transparent Background', style: TextStyle(color: StudioTheme.textPrimary, fontSize: 13)),
                     value: transparent,
-                    activeThumbColor: Colors.blueAccent,
+                    activeThumbColor: StudioTheme.accentCyanBright,
                     contentPadding: EdgeInsets.zero,
                     onChanged: (val) => setDialogState(() => transparent = val),
                   ),
@@ -296,12 +301,15 @@ class _EditorScreenState extends State<EditorScreen>
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context, false),
-                  child: const Text('Cancel', style: TextStyle(color: Colors.white60)),
+                  child: const Text('Cancel', style: TextStyle(color: StudioTheme.textSecondary)),
                 ),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(backgroundColor: Colors.blueAccent),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: StudioTheme.accentAmber,
+                    foregroundColor: StudioTheme.obsidianVoid,
+                  ),
                   onPressed: () => Navigator.pop(context, true),
-                  child: const Text('Export', style: TextStyle(color: Colors.white)),
+                  child: const Text('Export', style: TextStyle(fontWeight: FontWeight.w700)),
                 ),
               ],
             );
@@ -336,16 +344,16 @@ class _EditorScreenState extends State<EditorScreen>
     final choice = await showDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
-        backgroundColor: const Color(0xFF252525),
-        title: const Text('Share Drawing', style: TextStyle(color: Colors.white, fontSize: 16)),
+        backgroundColor: StudioTheme.obsidianElevated,
+        title: const Text('Share Drawing', style: TextStyle(color: StudioTheme.textPrimary, fontSize: 15)),
         children: [
           SimpleDialogOption(
             onPressed: () => Navigator.pop(context, 'svg'),
             child: const Row(
               children: [
-                Icon(Icons.code, color: Colors.blueAccent),
+                Icon(Icons.code, color: StudioTheme.accentCyanBright, size: 18),
                 SizedBox(width: 12),
-                Text('Share as SVG', style: TextStyle(color: Colors.white)),
+                Text('Share as SVG', style: TextStyle(color: StudioTheme.textPrimary)),
               ],
             ),
           ),
@@ -353,9 +361,9 @@ class _EditorScreenState extends State<EditorScreen>
             onPressed: () => Navigator.pop(context, 'png'),
             child: const Row(
               children: [
-                Icon(Icons.image, color: Colors.greenAccent),
+                Icon(Icons.image_outlined, color: StudioTheme.textSecondary, size: 18),
                 SizedBox(width: 12),
-                Text('Share as PNG (2x)', style: TextStyle(color: Colors.white)),
+                Text('Share as PNG (2x)', style: TextStyle(color: StudioTheme.textPrimary)),
               ],
             ),
           ),
@@ -363,9 +371,9 @@ class _EditorScreenState extends State<EditorScreen>
             onPressed: () => Navigator.pop(context, 'lottie'),
             child: const Row(
               children: [
-                Icon(Icons.animation, color: Colors.orangeAccent),
+                Icon(Icons.animation, color: StudioTheme.accentAmberBright, size: 18),
                 SizedBox(width: 12),
-                Text('Share as Lottie Animation', style: TextStyle(color: Colors.white)),
+                Text('Share as Lottie Animation', style: TextStyle(color: StudioTheme.textPrimary)),
               ],
             ),
           ),
@@ -511,6 +519,7 @@ class _EditorScreenState extends State<EditorScreen>
                 EditorTool.rectangle,
                 EditorTool.ellipse,
                 EditorTool.text,
+                EditorTool.star,
               ];
               if (intent.toolIndex >= 0 && intent.toolIndex < tools.length) {
                 _controller.currentTool = tools[intent.toolIndex];
@@ -619,7 +628,45 @@ class _EditorScreenState extends State<EditorScreen>
                 foregroundColor: StudioTheme.textPrimary,
                 shape: const Border(bottom: BorderSide(color: StudioTheme.obsidianBorder)),
                 actions: [
-                  // Undo / Redo Cluster
+                  // 1. Linearity Move Segmented Workspace Mode Switcher (`Design` | `Animate`)
+                  ListenableBuilder(
+                    listenable: _controller,
+                    builder: (context, _) {
+                      final isDesign = _controller.workspaceMode == WorkspaceMode.design;
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
+                        child: Container(
+                          padding: const EdgeInsets.all(2),
+                          decoration: BoxDecoration(
+                            color: StudioTheme.obsidianVoid,
+                            borderRadius: BorderRadius.circular(7),
+                            border: Border.all(color: StudioTheme.obsidianBorder),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _workspaceModeSegment(
+                                label: 'Design',
+                                icon: Icons.draw_outlined,
+                                isActive: isDesign,
+                                onTap: () => _controller.setWorkspaceMode(WorkspaceMode.design),
+                              ),
+                              _workspaceModeSegment(
+                                label: 'Animate',
+                                icon: Icons.movie_filter_outlined,
+                                isActive: !isDesign,
+                                showRecDot: !isDesign && _controller.autoKeyEnabled,
+                                onTap: () => _controller.setWorkspaceMode(WorkspaceMode.animate),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  const VerticalDivider(color: StudioTheme.obsidianBorder, width: 14, indent: 12, endIndent: 12),
+
+                  // 2. Undo / Redo Cluster
                   ListenableBuilder(
                     listenable: _controller,
                     builder: (context, _) => Row(
@@ -642,7 +689,7 @@ class _EditorScreenState extends State<EditorScreen>
                   ),
                   const VerticalDivider(color: StudioTheme.obsidianBorder, width: 14, indent: 12, endIndent: 12),
 
-                  // Guided Lab Toggle (Subtle Pill)
+                  // 3. Guided Lab Toggle (Subtle Pill)
                   ListenableBuilder(
                     listenable: _tutorialController,
                     builder: (context, _) {
@@ -692,134 +739,214 @@ class _EditorScreenState extends State<EditorScreen>
                     },
                   ),
 
-                  // Unified Primary Export Menu Button (Clean Amber Fill)
+                  // 4. Lottielab Interactive Export Studio Split Button
                   Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
-                    child: PopupMenuButton<String>(
-                      tooltip: 'Export & Share',
-                      onSelected: (val) {
-                        switch (val) {
-                          case 'lottie_file':
-                            _exportLottie();
-                          case 'svg_file':
-                            _exportSvg();
-                          case 'png_file':
-                            _exportPng();
-                          case 'share':
-                            _shareDocument();
-                          case 'save_project':
-                            _saveProject();
-                          case 'open_file':
-                            _openFile();
-                          case 'svg_code':
-                            _showExportDialog();
-                          case 'gestures_guide':
-                            OnboardingGuideDialog.show(context);
-                        }
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: StudioTheme.accentAmber,
-                          borderRadius: BorderRadius.circular(6),
+                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        InkWell(
+                          onTap: () => ExportStudioDialog.show(context, controller: _controller),
+                          borderRadius: const BorderRadius.horizontal(left: Radius.circular(6)),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                            decoration: const BoxDecoration(
+                              color: StudioTheme.accentAmber,
+                              borderRadius: BorderRadius.horizontal(left: Radius.circular(6)),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.bolt, size: 14, color: StudioTheme.obsidianVoid),
+                                SizedBox(width: 4),
+                                Text(
+                                  'Export',
+                                  style: TextStyle(
+                                    color: StudioTheme.obsidianVoid,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'Export',
-                              style: TextStyle(
-                                color: StudioTheme.obsidianVoid,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
+                        const SizedBox(width: 1),
+                        PopupMenuButton<String>(
+                          tooltip: 'File & Quick Export Options',
+                          onSelected: (val) {
+                            switch (val) {
+                              case 'export_studio':
+                                ExportStudioDialog.show(context, controller: _controller);
+                              case 'lottie_file':
+                                _exportLottie();
+                              case 'svg_file':
+                                _exportSvg();
+                              case 'png_file':
+                                _exportPng();
+                              case 'share':
+                                _shareDocument();
+                              case 'save_project':
+                                _saveProject();
+                              case 'open_file':
+                                _openFile();
+                              case 'svg_code':
+                                _showExportDialog();
+                              case 'perf_hud':
+                                _controller.togglePerformanceHud();
+                              case 'stress_benchmark':
+                                final stressDoc = SampleProjectsCatalog.buildStressTestDocument(nodeCount: 250);
+                                _controller.reset(stressDoc);
+                                _controller.setDocumentName('120Hz Stress Benchmark (250 Nodes)');
+                                if (!_controller.showPerformanceHud) {
+                                  _controller.togglePerformanceHud();
+                                }
+                                _controller.play();
+                              case 'complex_rig_benchmark':
+                                final complexDoc = SampleProjectsCatalog.buildComplexElementsStressDocument();
+                                _controller.reset(complexDoc);
+                                _controller.setDocumentName('Complex Vector Rig (6,000+ Segs)');
+                                if (!_controller.showPerformanceHud) {
+                                  _controller.togglePerformanceHud();
+                                }
+                                _controller.play();
+                              case 'gestures_guide':
+                                OnboardingGuideDialog.show(context);
+                            }
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+                            decoration: const BoxDecoration(
+                              color: StudioTheme.accentAmber,
+                              borderRadius: BorderRadius.horizontal(right: Radius.circular(6)),
+                            ),
+                            child: const Icon(Icons.keyboard_arrow_down, size: 16, color: StudioTheme.obsidianVoid),
+                          ),
+                          itemBuilder: (context) => [
+                            const PopupMenuItem(
+                              value: 'export_studio',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.bolt, size: 16, color: StudioTheme.accentAmberBright),
+                                  SizedBox(width: 10),
+                                  Text('Open Export Studio (Live Preview)...', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                                ],
                               ),
                             ),
-                            SizedBox(width: 3),
-                            Icon(Icons.keyboard_arrow_down, size: 15, color: StudioTheme.obsidianVoid),
+                            const PopupMenuDivider(),
+                            const PopupMenuItem(
+                              value: 'lottie_file',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.animation, size: 16, color: StudioTheme.accentAmberBright),
+                                  SizedBox(width: 10),
+                                  Text('Quick Export Lottie (.json)', style: TextStyle(fontSize: 12.5)),
+                                ],
+                              ),
+                            ),
+                            const PopupMenuItem(
+                              value: 'svg_file',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.code, size: 16, color: StudioTheme.accentCyanBright),
+                                  SizedBox(width: 10),
+                                  Text('Quick Export Vector SVG (.svg)', style: TextStyle(fontSize: 12.5)),
+                                ],
+                              ),
+                            ),
+                            const PopupMenuItem(
+                              value: 'png_file',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.image_outlined, size: 16, color: StudioTheme.textSecondary),
+                                  SizedBox(width: 10),
+                                  Text('Quick Export PNG (1x / 2x / 4x)...', style: TextStyle(fontSize: 12.5)),
+                                ],
+                              ),
+                            ),
+                            const PopupMenuDivider(),
+                            const PopupMenuItem(
+                              value: 'share',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.ios_share, size: 16, color: StudioTheme.textSecondary),
+                                  SizedBox(width: 10),
+                                  Text('Share Drawing...', style: TextStyle(fontSize: 12.5)),
+                                ],
+                              ),
+                            ),
+                            const PopupMenuItem(
+                              value: 'save_project',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.save_outlined, size: 16, color: StudioTheme.textSecondary),
+                                  SizedBox(width: 10),
+                                  Text('Save Project (.svgb)', style: TextStyle(fontSize: 12.5)),
+                                ],
+                              ),
+                            ),
+                            const PopupMenuItem(
+                              value: 'open_file',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.folder_open, size: 16, color: StudioTheme.textSecondary),
+                                  SizedBox(width: 10),
+                                  Text('Open File...', style: TextStyle(fontSize: 12.5)),
+                                ],
+                              ),
+                            ),
+                            const PopupMenuItem(
+                              value: 'svg_code',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.data_object, size: 16, color: StudioTheme.textSecondary),
+                                  SizedBox(width: 10),
+                                  Text('Inspect SVG Code', style: TextStyle(fontSize: 12.5)),
+                                ],
+                              ),
+                            ),
+                            const PopupMenuDivider(),
+                            const PopupMenuItem(
+                              value: 'perf_hud',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.speed, size: 16, color: StudioTheme.accentCyanBright),
+                                  SizedBox(width: 10),
+                                  Text('Toggle 120Hz FPS Telemetry HUD', style: TextStyle(fontSize: 12.5)),
+                                ],
+                              ),
+                            ),
+                            const PopupMenuItem(
+                              value: 'stress_benchmark',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.memory, size: 16, color: StudioTheme.accentAmberBright),
+                                  SizedBox(width: 10),
+                                  Text('Run 250-Node 120Hz Stress Benchmark', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                                ],
+                              ),
+                            ),
+                            const PopupMenuItem(
+                              value: 'complex_rig_benchmark',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.hub_outlined, size: 16, color: StudioTheme.accentCyanBright),
+                                  SizedBox(width: 10),
+                                  Text('Run Complex Vector Rig Benchmark', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                                ],
+                              ),
+                            ),
+                            const PopupMenuItem(
+                              value: 'gestures_guide',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.help_outline, size: 16, color: StudioTheme.textSecondary),
+                                  SizedBox(width: 10),
+                                  Text('Studio Shortcuts & Gestures', style: TextStyle(fontSize: 12.5)),
+                                ],
+                              ),
+                            ),
                           ],
-                        ),
-                      ),
-                      itemBuilder: (context) => [
-                        const PopupMenuItem(
-                          value: 'lottie_file',
-                          child: Row(
-                            children: [
-                              Icon(Icons.animation, size: 16, color: StudioTheme.accentAmberBright),
-                              SizedBox(width: 10),
-                              Text('Export Lottie (.json)', style: TextStyle(fontSize: 12.5)),
-                            ],
-                          ),
-                        ),
-                        const PopupMenuItem(
-                          value: 'svg_file',
-                          child: Row(
-                            children: [
-                              Icon(Icons.code, size: 16, color: StudioTheme.accentCyanBright),
-                              SizedBox(width: 10),
-                              Text('Export Vector SVG (.svg)', style: TextStyle(fontSize: 12.5)),
-                            ],
-                          ),
-                        ),
-                        const PopupMenuItem(
-                          value: 'png_file',
-                          child: Row(
-                            children: [
-                              Icon(Icons.image_outlined, size: 16, color: StudioTheme.textSecondary),
-                              SizedBox(width: 10),
-                              Text('Export PNG (1x / 2x / 4x)...', style: TextStyle(fontSize: 12.5)),
-                            ],
-                          ),
-                        ),
-                        const PopupMenuDivider(),
-                        const PopupMenuItem(
-                          value: 'share',
-                          child: Row(
-                            children: [
-                              Icon(Icons.ios_share, size: 16, color: StudioTheme.textSecondary),
-                              SizedBox(width: 10),
-                              Text('Share Drawing...', style: TextStyle(fontSize: 12.5)),
-                            ],
-                          ),
-                        ),
-                        const PopupMenuItem(
-                          value: 'save_project',
-                          child: Row(
-                            children: [
-                              Icon(Icons.save_outlined, size: 16, color: StudioTheme.textSecondary),
-                              SizedBox(width: 10),
-                              Text('Save Project (.svgb)', style: TextStyle(fontSize: 12.5)),
-                            ],
-                          ),
-                        ),
-                        const PopupMenuItem(
-                          value: 'open_file',
-                          child: Row(
-                            children: [
-                              Icon(Icons.folder_open, size: 16, color: StudioTheme.textSecondary),
-                              SizedBox(width: 10),
-                              Text('Open File...', style: TextStyle(fontSize: 12.5)),
-                            ],
-                          ),
-                        ),
-                        const PopupMenuItem(
-                          value: 'svg_code',
-                          child: Row(
-                            children: [
-                              Icon(Icons.data_object, size: 16, color: StudioTheme.textSecondary),
-                              SizedBox(width: 10),
-                              Text('Inspect SVG Code', style: TextStyle(fontSize: 12.5)),
-                            ],
-                          ),
-                        ),
-                        const PopupMenuItem(
-                          value: 'gestures_guide',
-                          child: Row(
-                            children: [
-                              Icon(Icons.help_outline, size: 16, color: StudioTheme.textSecondary),
-                              SizedBox(width: 10),
-                              Text('Studio Shortcuts & Gestures', style: TextStyle(fontSize: 12.5)),
-                            ],
-                          ),
                         ),
                       ],
                     ),
@@ -961,6 +1088,7 @@ class _EditorScreenState extends State<EditorScreen>
                 _horizontalToolTile(Icons.auto_fix_normal_outlined, 'Eraser', EditorTool.eraser),
                 _horizontalToolTile(Icons.crop_square_rounded, 'Rect', EditorTool.rectangle),
                 _horizontalToolTile(Icons.circle_outlined, 'Ellipse', EditorTool.ellipse),
+                _horizontalToolTile(Icons.star_border_rounded, 'Star', EditorTool.star),
                 _horizontalToolTile(Icons.title, 'Text', EditorTool.text),
                 const VerticalDivider(color: StudioTheme.obsidianBorder, width: 16, indent: 6, endIndent: 6),
                 IconButton(
@@ -1069,6 +1197,11 @@ class _EditorScreenState extends State<EditorScreen>
                 tooltip: 'Ellipse (O)',
               ),
               _toolButton(
+                icon: Icons.star_border_rounded,
+                tool: EditorTool.star,
+                tooltip: 'Star / Badge Polygon',
+              ),
+              _toolButton(
                 icon: Icons.title,
                 tool: EditorTool.text,
                 tooltip: 'Text (T)',
@@ -1094,6 +1227,33 @@ class _EditorScreenState extends State<EditorScreen>
                 },
               ),
               const Spacer(),
+              // Linearity Curve Quick Document Swatch Dots (1-tap color switching)
+              for (final c in _controller.documentColors.take(3))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: GestureDetector(
+                    onTap: () {
+                      setState(() {
+                        _controller.primaryColor = c;
+                      });
+                    },
+                    child: Container(
+                      width: 13,
+                      height: 13,
+                      decoration: BoxDecoration(
+                        color: Color(c.value),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: _controller.primaryColor == c
+                              ? StudioTheme.textPrimary
+                              : StudioTheme.obsidianBorderBright,
+                          width: _controller.primaryColor == c ? 1.5 : 1.0,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 2),
               // Compact Active Color Swatch + Brush Size Scrubber at bottom of rail
               GestureDetector(
                 onVerticalDragUpdate: (details) {
@@ -1144,6 +1304,56 @@ class _EditorScreenState extends State<EditorScreen>
           ),
         );
       },
+    );
+  }
+
+  Widget _workspaceModeSegment({
+    required String label,
+    required IconData icon,
+    required bool isActive,
+    required VoidCallback onTap,
+    bool showRecDot = false,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: isActive ? StudioTheme.obsidianElevated : Colors.transparent,
+          borderRadius: BorderRadius.circular(5),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 13,
+              color: isActive ? StudioTheme.accentCyanBright : StudioTheme.textMuted,
+            ),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(
+                color: isActive ? StudioTheme.textPrimary : StudioTheme.textSecondary,
+                fontSize: 11.5,
+                fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
+              ),
+            ),
+            if (showRecDot) ...[
+              const SizedBox(width: 5),
+              Container(
+                width: 6,
+                height: 6,
+                decoration: const BoxDecoration(
+                  color: StudioTheme.accentAmber,
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 

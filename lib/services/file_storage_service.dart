@@ -124,6 +124,10 @@ class FileStorageService {
     final painter = DocumentPainter(
       document: docToPaint,
       selectedNodeIds: const {},
+      showArtboardFrame: false,
+      showGrid: false,
+      drawSelectionHandles: false,
+      clipToArtboard: true,
     );
     painter.paint(canvas, Size(document.width, document.height));
 

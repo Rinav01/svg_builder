@@ -6,8 +6,9 @@ import 'editor_controller.dart';
 import 'theme/studio_theme.dart';
 import 'timeline_settings_dialog.dart';
 
-/// Comprehensive multi-track animation timeline with keyframe dragging, frame snapping,
-/// onion skinning, horizontal timeline zoom, easing curve inspection, and collapsible tablet layout.
+/// Comprehensive multi-track animation timeline with synchronized vertical scrolling,
+/// full scene object tracks when unselected, keyframe dragging, frame snapping,
+/// onion skinning, horizontal timeline zoom, and easing curve inspection.
 class TimelineView extends StatefulWidget {
   const TimelineView({
     super.key,
@@ -23,18 +24,78 @@ class TimelineView extends StatefulWidget {
 class _TimelineViewState extends State<TimelineView> {
   EditorController get controller => widget.controller;
 
-  static const double _headerWidth = 190.0;
-  static const double _rowHeight = 32.0;
+  static const double _headerWidth = 200.0;
+  static const double _rowHeight = 30.0;
 
   // Dragging keyframe state
   SelectedKeyframe? _draggingKeyframe;
   double? _dragInitialTime;
+
   final ScrollController _horizontalScrollController = ScrollController();
+  final ScrollController _leftVerticalScroll = ScrollController();
+  final ScrollController _rightVerticalScroll = ScrollController();
+  bool _isSyncingVerticalScroll = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _leftVerticalScroll.addListener(_onLeftScroll);
+    _rightVerticalScroll.addListener(_onRightScroll);
+  }
+
+  void _onLeftScroll() {
+    if (_isSyncingVerticalScroll) return;
+    if (_rightVerticalScroll.hasClients) {
+      _isSyncingVerticalScroll = true;
+      _rightVerticalScroll.jumpTo(
+        _leftVerticalScroll.offset.clamp(
+          0.0,
+          _rightVerticalScroll.position.maxScrollExtent,
+        ),
+      );
+      _isSyncingVerticalScroll = false;
+    }
+  }
+
+  void _onRightScroll() {
+    if (_isSyncingVerticalScroll) return;
+    if (_leftVerticalScroll.hasClients) {
+      _isSyncingVerticalScroll = true;
+      _leftVerticalScroll.jumpTo(
+        _rightVerticalScroll.offset.clamp(
+          0.0,
+          _leftVerticalScroll.position.maxScrollExtent,
+        ),
+      );
+      _isSyncingVerticalScroll = false;
+    }
+  }
 
   @override
   void dispose() {
+    _leftVerticalScroll.removeListener(_onLeftScroll);
+    _rightVerticalScroll.removeListener(_onRightScroll);
+    _leftVerticalScroll.dispose();
+    _rightVerticalScroll.dispose();
     _horizontalScrollController.dispose();
     super.dispose();
+  }
+
+  /// Collects all non-group scene objects (prioritizing unlocked and animated nodes)
+  /// so the timeline dope-sheet is always populated even when no single node is selected.
+  List<Node> _getSceneTrackNodes() {
+    final unlockedOrAnimated = <Node>[];
+    final lockedGuides = <Node>[];
+    for (final n in controller.document.walk()) {
+      if (n is GroupNode) continue;
+      final isAnimated = controller.document.animations.containsKey(n.id);
+      if (!n.locked || isAnimated) {
+        unlockedOrAnimated.add(n);
+      } else {
+        lockedGuides.add(n);
+      }
+    }
+    return [...unlockedOrAnimated.reversed, ...lockedGuides.reversed];
   }
 
   @override
@@ -48,19 +109,19 @@ class _TimelineViewState extends State<TimelineView> {
         final isCollapsed = controller.isTimelineCollapsed;
 
         return AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeInOut,
-          height: isCollapsed ? 42.0 : 230.0,
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          height: isCollapsed ? 40.0 : 216.0,
           decoration: const BoxDecoration(
             color: StudioTheme.obsidianVoid,
             border: Border(top: BorderSide(color: StudioTheme.obsidianBorder)),
           ),
           child: Column(
             children: [
-              // 1. Playback & Controls Header Bar
+              // 1. Playback & Transport Header Bar
               _buildControlBar(isCollapsed),
 
-              // 2. Expanded Multi-Track Timeline
+              // 2. Expanded Multi-Track Dope-Sheet
               if (!isCollapsed) ...[
                 const Divider(color: StudioTheme.obsidianBorder, height: 1),
                 Expanded(
@@ -96,7 +157,7 @@ class _TimelineViewState extends State<TimelineView> {
     final totalFrames = controller.totalFrames;
 
     return Container(
-      height: 40,
+      height: 39,
       padding: const EdgeInsets.symmetric(horizontal: 10),
       color: StudioTheme.obsidianSurface,
       child: Row(
@@ -112,14 +173,14 @@ class _TimelineViewState extends State<TimelineView> {
             padding: EdgeInsets.zero,
             visualDensity: VisualDensity.compact,
             style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+            constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
             onPressed: controller.toggleTimelineCollapsed,
           ),
           const SizedBox(width: 4),
 
           // Transport Cluster
           IconButton(
-            icon: const Icon(Icons.skip_previous, color: StudioTheme.textSecondary, size: 17),
+            icon: const Icon(Icons.skip_previous, color: StudioTheme.textSecondary, size: 16),
             tooltip: 'Rewind to 0.0s',
             padding: EdgeInsets.zero,
             visualDensity: VisualDensity.compact,
@@ -131,7 +192,7 @@ class _TimelineViewState extends State<TimelineView> {
             },
           ),
           IconButton(
-            icon: const Icon(Icons.chevron_left, color: StudioTheme.textSecondary, size: 18),
+            icon: const Icon(Icons.chevron_left, color: StudioTheme.textSecondary, size: 17),
             tooltip: 'Previous Keyframe',
             padding: EdgeInsets.zero,
             visualDensity: VisualDensity.compact,
@@ -145,18 +206,18 @@ class _TimelineViewState extends State<TimelineView> {
           // Clean Amber Play / Pause Button
           InkWell(
             onTap: controller.togglePlay,
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(5),
             child: Container(
               width: 28,
-              height: 26,
+              height: 24,
               decoration: BoxDecoration(
                 color: StudioTheme.accentAmber,
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(5),
               ),
               child: Icon(
                 controller.isPlaying ? Icons.pause : Icons.play_arrow,
                 color: StudioTheme.obsidianVoid,
-                size: 17,
+                size: 16,
               ),
             ),
           ),
@@ -164,7 +225,7 @@ class _TimelineViewState extends State<TimelineView> {
           const SizedBox(width: 4),
 
           IconButton(
-            icon: const Icon(Icons.chevron_right, color: StudioTheme.textSecondary, size: 18),
+            icon: const Icon(Icons.chevron_right, color: StudioTheme.textSecondary, size: 17),
             tooltip: 'Next Keyframe',
             padding: EdgeInsets.zero,
             visualDensity: VisualDensity.compact,
@@ -213,6 +274,53 @@ class _TimelineViewState extends State<TimelineView> {
 
           const Spacer(),
 
+          // Rive-Style Explicit `● Auto-Key` Recording Badge
+          InkWell(
+            onTap: controller.toggleAutoKey,
+            borderRadius: BorderRadius.circular(5),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: controller.autoKeyEnabled
+                    ? StudioTheme.accentAmberSurface
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(5),
+                border: Border.all(
+                  color: controller.autoKeyEnabled
+                      ? StudioTheme.accentAmber
+                      : StudioTheme.obsidianBorder,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: controller.autoKeyEnabled
+                          ? StudioTheme.accentAmberBright
+                          : StudioTheme.textMuted,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    'Auto-Key',
+                    style: TextStyle(
+                      color: controller.autoKeyEnabled
+                          ? StudioTheme.accentAmberBright
+                          : StudioTheme.textSecondary,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+
           // Key Pose Action
           if (controller.selectedNodeIds.isNotEmpty) ...[
             InkWell(
@@ -245,30 +353,60 @@ class _TimelineViewState extends State<TimelineView> {
             const SizedBox(width: 6),
           ],
 
-          // Onion Skin Toggle
-          IconButton(
-            icon: Icon(
-              Icons.layers_outlined,
-              size: 16,
-              color: controller.onionSkinEnabled ? StudioTheme.accentCyanBright : StudioTheme.textMuted,
+          // Onion Skin Toggle Pill
+          InkWell(
+            onTap: controller.toggleOnionSkin,
+            borderRadius: BorderRadius.circular(5),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: controller.onionSkinEnabled
+                    ? StudioTheme.accentCyanSurface
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(5),
+                border: Border.all(
+                  color: controller.onionSkinEnabled
+                      ? StudioTheme.accentCyan
+                      : StudioTheme.obsidianBorder,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.layers_outlined,
+                    size: 13,
+                    color: controller.onionSkinEnabled
+                        ? StudioTheme.accentCyanBright
+                        : StudioTheme.textSecondary,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Onion',
+                    style: TextStyle(
+                      color: controller.onionSkinEnabled
+                          ? StudioTheme.accentCyanBright
+                          : StudioTheme.textSecondary,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
             ),
-            tooltip: controller.onionSkinEnabled ? 'Onion Skin: On' : 'Onion Skin: Off',
-            padding: EdgeInsets.zero,
-            visualDensity: VisualDensity.compact,
-            style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-            onPressed: controller.toggleOnionSkin,
           ),
+
+          const SizedBox(width: 6),
 
           // Timeline Zoom Controls
           if (!isCollapsed) ...[
             IconButton(
-              icon: const Icon(Icons.remove, size: 15, color: StudioTheme.textSecondary),
+              icon: const Icon(Icons.remove, size: 14, color: StudioTheme.textSecondary),
               tooltip: 'Zoom Out Timeline',
               padding: EdgeInsets.zero,
               visualDensity: VisualDensity.compact,
               style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-              constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+              constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
               onPressed: () => controller.setTimelineZoom(controller.timelineZoom - 0.5),
             ),
             Text(
@@ -280,24 +418,24 @@ class _TimelineViewState extends State<TimelineView> {
               ),
             ),
             IconButton(
-              icon: const Icon(Icons.add, size: 15, color: StudioTheme.textSecondary),
+              icon: const Icon(Icons.add, size: 14, color: StudioTheme.textSecondary),
               tooltip: 'Zoom In Timeline',
               padding: EdgeInsets.zero,
               visualDensity: VisualDensity.compact,
               style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-              constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+              constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
               onPressed: () => controller.setTimelineZoom(controller.timelineZoom + 0.5),
             ),
           ],
 
           // Timeline Duration / FPS Settings
           IconButton(
-            icon: const Icon(Icons.tune, color: StudioTheme.textSecondary, size: 16),
+            icon: const Icon(Icons.tune, color: StudioTheme.textSecondary, size: 15),
             tooltip: 'Timeline Duration & FPS (${doc.duration.toStringAsFixed(1)}s @ ${doc.fps.toInt()} FPS)',
             padding: EdgeInsets.zero,
             visualDensity: VisualDensity.compact,
             style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+            constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
             onPressed: () => TimelineSettingsDialog.show(context, controller),
           ),
         ],
@@ -312,6 +450,7 @@ class _TimelineViewState extends State<TimelineView> {
         ? controller.selectedNodes.first
         : null;
     final animProps = _getRelevantProperties(selectedNode);
+    final sceneNodes = selectedNode == null ? _getSceneTrackNodes() : const <Node>[];
 
     return SizedBox(
       width: _headerWidth,
@@ -322,30 +461,48 @@ class _TimelineViewState extends State<TimelineView> {
             height: 24,
             padding: const EdgeInsets.symmetric(horizontal: 10),
             color: StudioTheme.obsidianVoid,
-            alignment: Alignment.centerLeft,
-            child: const Text(
-              'TRACKS / CHANNELS',
-              style: TextStyle(
-                color: StudioTheme.textMuted,
-                fontSize: 9,
-                fontWeight: FontWeight.w900,
-                fontFamily: 'monospace',
-                letterSpacing: 0.8,
-              ),
+            child: Row(
+              children: [
+                Text(
+                  selectedNode != null ? 'Channels' : 'Scene Tracks (${sceneNodes.length})',
+                  style: const TextStyle(
+                    color: StudioTheme.textMuted,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const Spacer(),
+                if (selectedNode != null)
+                  InkWell(
+                    onTap: controller.clearSelection,
+                    child: const Text(
+                      'All Tracks',
+                      style: TextStyle(
+                        color: StudioTheme.accentCyanBright,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
           const Divider(color: StudioTheme.obsidianBorder, height: 1),
 
-          // Scrollable track headers list
+          // Synchronized Scrollable Track Headers List
           Expanded(
             child: ListView(
+              controller: _leftVerticalScroll,
               padding: EdgeInsets.zero,
               children: [
-                // Summary track header
-                _buildSummaryTrackHeader(),
-                // Individual property track headers
-                for (final prop in animProps)
-                  _buildPropertyTrackHeader(selectedNode!, prop),
+                if (selectedNode != null) ...[
+                  _buildSummaryTrackHeader(selectedNode),
+                  for (final prop in animProps)
+                    _buildPropertyTrackHeader(selectedNode, prop),
+                ] else ...[
+                  for (final node in sceneNodes)
+                    _buildSceneObjectTrackHeader(node),
+                ],
               ],
             ),
           ),
@@ -354,15 +511,67 @@ class _TimelineViewState extends State<TimelineView> {
     );
   }
 
-  Widget _buildSummaryTrackHeader() {
-    final hasSelection = controller.selectedNodeIds.isNotEmpty;
-    final selectedNode = hasSelection
-        ? (controller.renderedDocument.findById(controller.selectedNodeIds.first) ??
-            controller.document.findById(controller.selectedNodeIds.first))
-        : null;
-    final title = selectedNode != null
-        ? (selectedNode.name.isNotEmpty ? selectedNode.name : selectedNode.typeName)
-        : 'All Scene Tracks';
+  Widget _buildSceneObjectTrackHeader(Node node) {
+    final hasAnimations = controller.document.animations.containsKey(node.id);
+    Color? swatch;
+    if (node is ShapeNode) {
+      final c = node.style.fill ?? node.style.stroke;
+      if (c != null) swatch = Color(c.value);
+    } else if (node is TextNode && node.fill != null) {
+      swatch = Color(node.fill!.value);
+    }
+
+    return InkWell(
+      onTap: () {
+        if (!node.locked) {
+          controller.selectOnly(node.id);
+        }
+      },
+      child: Container(
+        height: _rowHeight,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: const BoxDecoration(
+          color: StudioTheme.obsidianVoid,
+          border: Border(bottom: BorderSide(color: StudioTheme.obsidianBorder)),
+        ),
+        child: Row(
+          children: [
+            if (swatch != null)
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(color: swatch, shape: BoxShape.circle),
+              )
+            else
+              const Icon(Icons.layers_outlined, size: 12, color: StudioTheme.textSecondary),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                node.name.isNotEmpty ? node.name : node.typeName,
+                style: TextStyle(
+                  color: node.locked ? StudioTheme.textMuted : StudioTheme.textPrimary,
+                  fontSize: 11.5,
+                  fontWeight: hasAnimations ? FontWeight.w600 : FontWeight.w400,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            if (node.locked)
+              const Icon(Icons.lock_outline, size: 11, color: StudioTheme.textMuted)
+            else if (hasAnimations)
+              const Icon(Icons.diamond, size: 10, color: StudioTheme.accentAmber)
+            else
+              const Icon(Icons.chevron_right, size: 13, color: StudioTheme.textMuted),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSummaryTrackHeader(Node selectedNode) {
+    final title = selectedNode.name.isNotEmpty
+        ? selectedNode.name
+        : selectedNode.typeName;
 
     return Container(
       height: _rowHeight,
@@ -374,28 +583,28 @@ class _TimelineViewState extends State<TimelineView> {
       alignment: Alignment.centerLeft,
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.all(3),
-            decoration: BoxDecoration(
-              color: StudioTheme.accentCyanSurface,
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: Icon(
-              hasSelection ? Icons.view_in_ar : Icons.layers_outlined,
-              size: 13,
-              color: StudioTheme.accentCyanBright,
-            ),
+          const Icon(
+            Icons.view_in_ar,
+            size: 13,
+            color: StudioTheme.accentCyanBright,
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 7),
           Expanded(
             child: Text(
               title,
               style: const TextStyle(
                 color: StudioTheme.textPrimary,
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
               ),
               overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          InkWell(
+            onTap: () => controller.keyCurrentPoseForSelected(),
+            child: const Tooltip(
+              message: 'Key all transform channels at playhead',
+              child: Icon(Icons.diamond, size: 11, color: StudioTheme.accentAmber),
             ),
           ),
         ],
@@ -425,14 +634,14 @@ class _TimelineViewState extends State<TimelineView> {
 
     return Container(
       height: _rowHeight,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
+      padding: const EdgeInsets.only(left: 16, right: 10),
       decoration: const BoxDecoration(
         color: StudioTheme.obsidianVoid,
         border: Border(bottom: BorderSide(color: StudioTheme.obsidianBorder)),
       ),
       child: Row(
         children: [
-          Icon(_propertyIcon(prop), size: 12, color: StudioTheme.textSecondary),
+          Icon(_propertyIcon(prop), size: 11, color: StudioTheme.textMuted),
           const SizedBox(width: 6),
           Expanded(
             child: Text(
@@ -440,8 +649,7 @@ class _TimelineViewState extends State<TimelineView> {
               style: const TextStyle(
                 color: StudioTheme.textSecondary,
                 fontSize: 11,
-                fontFamily: 'monospace',
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w500,
               ),
               overflow: TextOverflow.ellipsis,
             ),
@@ -450,9 +658,9 @@ class _TimelineViewState extends State<TimelineView> {
             valStr,
             style: TextStyle(
               color: hasKfAtCurrent >= 0 ? StudioTheme.accentAmberBright : StudioTheme.textMuted,
-              fontSize: 10,
+              fontSize: 10.5,
               fontFamily: 'monospace',
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
             ),
           ),
           const SizedBox(width: 6),
@@ -467,7 +675,7 @@ class _TimelineViewState extends State<TimelineView> {
             },
             child: Icon(
               Icons.diamond,
-              size: 13,
+              size: 11,
               color: hasKfAtCurrent >= 0
                   ? StudioTheme.accentAmberBright
                   : StudioTheme.textMuted.withAlpha(90),
@@ -487,6 +695,7 @@ class _TimelineViewState extends State<TimelineView> {
         ? controller.selectedNodes.first
         : null;
     final animProps = _getRelevantProperties(selectedNode);
+    final sceneNodes = selectedNode == null ? _getSceneTrackNodes() : const <Node>[];
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -525,18 +734,32 @@ class _TimelineViewState extends State<TimelineView> {
                 ),
                 const Divider(color: StudioTheme.obsidianBorder, height: 1),
 
-                // Scrollable Lanes
+                // Synchronized Scrollable Keyframe Lanes
                 Expanded(
                   child: Stack(
                     children: [
                       ListView(
+                        controller: _rightVerticalScroll,
                         padding: EdgeInsets.zero,
                         children: [
-                          // Summary lane
-                          _buildSummaryLane(timelineWidth, duration),
-                          // Property lanes
-                          for (final prop in animProps)
-                            _buildPropertyLane(selectedNode!, prop, timelineWidth, duration),
+                          if (selectedNode != null) ...[
+                            _buildSummaryLane(timelineWidth, duration, {selectedNode.id}),
+                            for (final prop in animProps)
+                              _buildPropertyLane(selectedNode, prop, timelineWidth, duration),
+                          ] else ...[
+                            for (final node in sceneNodes)
+                              GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTapDown: (details) {
+                                  if (!node.locked) {
+                                    controller.selectOnly(node.id);
+                                  }
+                                  final ratio = (details.localPosition.dx / timelineWidth).clamp(0.0, 1.0);
+                                  controller.seek(ratio * duration);
+                                },
+                                child: _buildSummaryLane(timelineWidth, duration, {node.id}),
+                              ),
+                          ],
                         ],
                       ),
 
@@ -562,7 +785,7 @@ class _TimelineViewState extends State<TimelineView> {
     );
   }
 
-  Widget _buildSummaryLane(double width, double duration) {
+  Widget _buildSummaryLane(double width, double duration, Set<String> nodeIds) {
     return Container(
       height: _rowHeight,
       decoration: const BoxDecoration(
@@ -573,7 +796,7 @@ class _TimelineViewState extends State<TimelineView> {
         size: Size(width, _rowHeight),
         painter: _SummaryKeyframePainter(
           document: controller.document,
-          selectedNodeIds: controller.selectedNodeIds,
+          selectedNodeIds: nodeIds,
           duration: duration,
         ),
       ),
@@ -588,7 +811,6 @@ class _TimelineViewState extends State<TimelineView> {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapDown: (details) {
-        // Tapping empty space in lane seeks to that time
         final ratio = (details.localPosition.dx / width).clamp(0.0, 1.0);
         controller.seek(ratio * duration);
       },
@@ -606,18 +828,18 @@ class _TimelineViewState extends State<TimelineView> {
               for (var i = 0; i < keyframes.length - 1; i++)
                 Positioned(
                   left: (keyframes[i].time / duration) * width,
-                  top: (_rowHeight - 4) / 2,
+                  top: (_rowHeight - 3) / 2,
                   width: math.max(
                     2.0,
                     ((keyframes[i + 1].time - keyframes[i].time) / duration) * width,
                   ),
-                  height: 4,
+                  height: 3,
                   child: Container(
                     decoration: BoxDecoration(
                       color: keyframes[i].easing.hold
                           ? StudioTheme.accentAmber.withValues(alpha: 0.35)
                           : StudioTheme.accentCyan.withValues(alpha: 0.45),
-                      borderRadius: BorderRadius.circular(2),
+                      borderRadius: BorderRadius.circular(1.5),
                     ),
                   ),
                 ),
@@ -672,7 +894,7 @@ class _TimelineViewState extends State<TimelineView> {
           height: 24,
           alignment: Alignment.center,
           child: CustomPaint(
-            size: const Size(16, 16),
+            size: const Size(15, 15),
             painter: _SingleDiamondPainter(
               isSelected: isSelected,
               hasCustomEasing: !kf.easing.isLinear,
@@ -683,67 +905,134 @@ class _TimelineViewState extends State<TimelineView> {
     );
   }
 
-  // --- Selected Keyframe Action Bar ---
+  // --- Selected Keyframe Action Bar (Alight Motion 1-Tap Easing Preset Strip) ---
 
   Widget _buildSelectedKeyframeBar() {
     final sel = controller.selectedKeyframe!;
     final kf = controller.getKeyframe(sel.nodeId, sel.property, sel.time);
     if (kf == null) return const SizedBox.shrink();
 
-    final easeName = kf.easing.toCss();
+    const overshootBounce = Easing.cubic(0.34, 1.56, 0.64, 1.0);
+    final presets = <(String, Easing)>[
+      ('Linear', Easing.linear),
+      ('Ease Out', Easing.easeOut),
+      ('Ease In-Out', Easing.easeInOut),
+      ('Bounce', overshootBounce),
+      ('Hold', Easing.step),
+    ];
 
     return Container(
-      height: 34,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      color: const Color(0xFF222222),
+      height: 32,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: const BoxDecoration(
+        color: StudioTheme.obsidianSurface,
+        border: Border(top: BorderSide(color: StudioTheme.obsidianBorder)),
+      ),
       child: Row(
         children: [
-          const Icon(Icons.diamond, color: Colors.amberAccent, size: 14),
-          const SizedBox(width: 6),
+          const Icon(Icons.diamond, color: StudioTheme.accentAmber, size: 11),
+          const SizedBox(width: 5),
           Text(
             '${_propertyLabel(sel.property)} @ ${kf.time.toStringAsFixed(2)}s',
-            style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+            style: const TextStyle(
+              color: StudioTheme.textPrimary,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 10),
 
-          // Easing chip button
-          InkWell(
-            onTap: () async {
-              final newEasing = await EasingPickerDialog.show(
-                context,
-                initialEasing: kf.easing,
-              );
-              if (newEasing != null) {
-                controller.updateKeyframeEasing(sel.nodeId, sel.property, kf.time, newEasing);
-              }
-            },
-            borderRadius: BorderRadius.circular(4),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: Colors.blueAccent.withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(color: Colors.blueAccent.withValues(alpha: 0.5)),
-              ),
+          // Alight Motion 1-Tap Easing Preset Chips
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
               child: Row(
-                mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.show_chart, color: Colors.blueAccent, size: 13),
-                  const SizedBox(width: 4),
-                  Text(
-                    'Easing: $easeName',
-                    style: const TextStyle(color: Colors.white, fontSize: 11),
+                  for (final (label, presetEasing) in presets)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 5),
+                      child: InkWell(
+                        onTap: () {
+                          controller.updateKeyframeEasing(
+                            sel.nodeId,
+                            sel.property,
+                            kf.time,
+                            presetEasing,
+                          );
+                        },
+                        borderRadius: BorderRadius.circular(4),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: kf.easing == presetEasing
+                                ? StudioTheme.accentCyanSurface
+                                : StudioTheme.obsidianVoid,
+                            borderRadius: BorderRadius.circular(4),
+                            border: Border.all(
+                              color: kf.easing == presetEasing
+                                  ? StudioTheme.accentCyan
+                                  : StudioTheme.obsidianBorder,
+                            ),
+                          ),
+                          child: Text(
+                            label,
+                            style: TextStyle(
+                              color: kf.easing == presetEasing
+                                  ? StudioTheme.accentCyanBright
+                                  : StudioTheme.textSecondary,
+                              fontSize: 10.5,
+                              fontWeight: kf.easing == presetEasing
+                                  ? FontWeight.w600
+                                  : FontWeight.w400,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  InkWell(
+                    onTap: () async {
+                      final newEasing = await EasingPickerDialog.show(
+                        context,
+                        initialEasing: kf.easing,
+                      );
+                      if (newEasing != null) {
+                        controller.updateKeyframeEasing(
+                          sel.nodeId,
+                          sel.property,
+                          kf.time,
+                          newEasing,
+                        );
+                      }
+                    },
+                    borderRadius: BorderRadius.circular(4),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: StudioTheme.obsidianElevated,
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(color: StudioTheme.obsidianBorderBright),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.show_chart, color: StudioTheme.accentCyanBright, size: 11),
+                          SizedBox(width: 4),
+                          Text(
+                            'Curve...',
+                            style: TextStyle(color: StudioTheme.textPrimary, fontSize: 10.5),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ],
               ),
             ),
           ),
 
-          const Spacer(),
-
-          // Delete Keyframe
+          const SizedBox(width: 6),
           IconButton(
-            icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 16),
+            icon: const Icon(Icons.delete_outline, color: StudioTheme.dangerCrimson, size: 15),
             tooltip: 'Delete Keyframe',
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(),
@@ -752,10 +1041,8 @@ class _TimelineViewState extends State<TimelineView> {
             },
           ),
           const SizedBox(width: 8),
-
-          // Close selection
           IconButton(
-            icon: const Icon(Icons.close, color: Colors.white38, size: 16),
+            icon: const Icon(Icons.close, color: StudioTheme.textMuted, size: 15),
             tooltip: 'Deselect Keyframe',
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(),
@@ -790,8 +1077,8 @@ class _TimelineViewState extends State<TimelineView> {
 
   IconData _propertyIcon(AnimProperty prop) {
     return switch (prop) {
-      AnimProperty.x => Icons.open_in_full,
-      AnimProperty.y => Icons.swap_vert,
+      AnimProperty.x => Icons.east,
+      AnimProperty.y => Icons.south,
       AnimProperty.rotation => Icons.rotate_right,
       AnimProperty.scaleX => Icons.aspect_ratio,
       AnimProperty.scaleY => Icons.aspect_ratio,
@@ -804,15 +1091,15 @@ class _TimelineViewState extends State<TimelineView> {
 
   String _propertyLabel(AnimProperty prop) {
     return switch (prop) {
-      AnimProperty.x => 'translateX',
-      AnimProperty.y => 'translateY',
-      AnimProperty.rotation => 'rotation',
-      AnimProperty.scaleX => 'scaleX',
-      AnimProperty.scaleY => 'scaleY',
-      AnimProperty.opacity => 'opacity',
-      AnimProperty.fill => 'fillColor',
-      AnimProperty.stroke => 'strokeColor',
-      AnimProperty.strokeWidth => 'strokeWidth',
+      AnimProperty.x => 'Position X',
+      AnimProperty.y => 'Position Y',
+      AnimProperty.rotation => 'Rotation',
+      AnimProperty.scaleX => 'Scale X',
+      AnimProperty.scaleY => 'Scale Y',
+      AnimProperty.opacity => 'Opacity',
+      AnimProperty.fill => 'Fill Color',
+      AnimProperty.stroke => 'Stroke Color',
+      AnimProperty.strokeWidth => 'Stroke Width',
     };
   }
 }
@@ -848,9 +1135,9 @@ class _TimelineRulerPainter extends CustomPainter {
 
     const textStyle = TextStyle(
       color: StudioTheme.textSecondary,
-      fontSize: 9,
+      fontSize: 9.5,
       fontFamily: 'monospace',
-      fontWeight: FontWeight.w700,
+      fontWeight: FontWeight.w600,
     );
 
     final stepSeconds = duration > 10 ? 1.0 : (duration > 3 ? 0.5 : 0.25);
@@ -876,17 +1163,16 @@ class _TimelineRulerPainter extends CustomPainter {
       }
     }
 
-    // High-contrast Ruler Playhead Pentagon Badge with White Center Dot (Matches Reference Image 2)
+    // Playhead Pentagon Marker in Cool Teal-Cyan
     final scrubX = (currentTime / duration) * size.width;
     final markerPath = Path()
-      ..moveTo(scrubX - 7, 1)
-      ..lineTo(scrubX + 7, 1)
-      ..lineTo(scrubX + 7, 13)
+      ..moveTo(scrubX - 6, 2)
+      ..lineTo(scrubX + 6, 2)
+      ..lineTo(scrubX + 6, 13)
       ..lineTo(scrubX, 22)
-      ..lineTo(scrubX - 7, 13)
+      ..lineTo(scrubX - 6, 13)
       ..close();
-    canvas.drawPath(markerPath, Paint()..color = StudioTheme.dangerCrimson);
-    canvas.drawCircle(Offset(scrubX, 8), 2.5, Paint()..color = Colors.white);
+    canvas.drawPath(markerPath, Paint()..color = StudioTheme.accentCyanBright);
   }
 
   @override
@@ -910,8 +1196,8 @@ class _PlayheadLinePainter extends CustomPainter {
     final x = (currentTime / duration) * size.width;
 
     final linePaint = Paint()
-      ..color = StudioTheme.dangerCrimson
-      ..strokeWidth = 1.8;
+      ..color = StudioTheme.accentCyanBright
+      ..strokeWidth = 1.5;
 
     canvas.drawLine(Offset(x, 0), Offset(x, size.height), linePaint);
   }
@@ -921,7 +1207,7 @@ class _PlayheadLinePainter extends CustomPainter {
       old.currentTime != currentTime || old.duration != duration;
 }
 
-/// Paints the summary diamond markers and connecting span line in the top summary lane.
+/// Paints the summary diamond markers and connecting span line in the summary lane.
 class _SummaryKeyframePainter extends CustomPainter {
   const _SummaryKeyframePainter({
     required this.document,
@@ -960,7 +1246,7 @@ class _SummaryKeyframePainter extends CustomPainter {
         Offset(startX, cy),
         Offset(endX, cy),
         Paint()
-          ..color = StudioTheme.accentAmber.withValues(alpha: 0.45)
+          ..color = StudioTheme.accentAmber.withValues(alpha: 0.4)
           ..strokeWidth = 2.0,
       );
     }
@@ -975,7 +1261,7 @@ class _SummaryKeyframePainter extends CustomPainter {
 
     for (final time in sorted) {
       final cx = (time / duration) * size.width;
-      const r = 6.0;
+      const r = 5.5;
       final path = Path()
         ..moveTo(cx, cy - r)
         ..lineTo(cx + r, cy)
@@ -1006,7 +1292,7 @@ class _SingleDiamondPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final cx = size.width / 2;
     final cy = size.height / 2;
-    const r = 5.5;
+    const r = 5.2;
 
     final path = Path()
       ..moveTo(cx, cy - r)
@@ -1015,7 +1301,6 @@ class _SingleDiamondPainter extends CustomPainter {
       ..lineTo(cx - r, cy)
       ..close();
 
-    // Body fill
     final fillPaint = Paint()
       ..color = isSelected
           ? StudioTheme.accentCyanBright
@@ -1023,23 +1308,11 @@ class _SingleDiamondPainter extends CustomPainter {
       ..style = PaintingStyle.fill;
     canvas.drawPath(path, fillPaint);
 
-    // Border
     final borderPaint = Paint()
       ..color = isSelected ? StudioTheme.textPrimary : StudioTheme.obsidianVoid
       ..style = PaintingStyle.stroke
-      ..strokeWidth = isSelected ? 1.6 : 1.2;
+      ..strokeWidth = isSelected ? 1.5 : 1.2;
     canvas.drawPath(path, borderPaint);
-
-    if (isSelected) {
-      canvas.drawCircle(
-        Offset(cx, cy),
-        r + 2.5,
-        Paint()
-          ..color = StudioTheme.accentCyanBright.withValues(alpha: 0.45)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.5,
-      );
-    }
   }
 
   @override

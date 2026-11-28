@@ -68,23 +68,39 @@ Node applyProperty(Node node, AnimProperty p, double v) {
   }
 }
 
-/// Produces the scene at time [t] seconds by applying all tracks.
+/// Produces the scene at time [t] seconds by applying all tracks in a single O(N) tree pass.
 ///
 /// The returned document is for rendering/export only; it should never be
 /// written back into history.
 Document evaluateAt(Document doc, double t) {
-  if (doc.animations.isEmpty) return doc;
-  var out = doc;
-  for (final entry in doc.animations.entries) {
-    if (!out.contains(entry.key)) continue;
-    out = out.updateNode(entry.key, (node) {
-      var n = node;
-      for (final track in entry.value.tracks.values) {
-        final v = track.valueAt(t);
-        if (v != null) n = applyProperty(n, track.property, v);
+  final anims = doc.animations;
+  if (anims.isEmpty) return doc;
+
+  Node visit(Node node) {
+    var current = node;
+    if (current is GroupNode && current.children.isNotEmpty) {
+      var childChanged = false;
+      final newKids = <Node>[];
+      for (final c in current.children) {
+        final u = visit(c);
+        if (!identical(u, c)) childChanged = true;
+        newKids.add(u);
       }
-      return n;
-    });
+      if (childChanged) {
+        current = current.copyWith(children: List.unmodifiable(newKids));
+      }
+    }
+
+    final nodeAnim = anims[current.id];
+    if (nodeAnim != null) {
+      for (final track in nodeAnim.tracks.values) {
+        final v = track.valueAt(t);
+        if (v != null) current = applyProperty(current, track.property, v);
+      }
+    }
+    return current;
   }
-  return out;
+
+  final newRoot = visit(doc.root) as GroupNode;
+  return identical(newRoot, doc.root) ? doc : doc.copyWith(root: newRoot);
 }
