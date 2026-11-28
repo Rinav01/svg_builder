@@ -92,10 +92,79 @@ Document evaluateAt(Document doc, double t) {
     }
 
     final nodeAnim = anims[current.id];
-    if (nodeAnim != null) {
+    if (nodeAnim != null && nodeAnim.tracks.isNotEmpty) {
+      final baseT = current.transform;
+      var x = baseT.x;
+      var y = baseT.y;
+      var rot = baseT.rotation;
+      var sx = baseT.scaleX;
+      var sy = baseT.scaleY;
+      var transformDirty = false;
+
+      var opacity = current.opacity;
+      var baseDirty = false;
+
+      RgbaColor? fill;
+      RgbaColor? stroke;
+      double? strokeWidth;
+      var styleDirty = false;
+
       for (final track in nodeAnim.tracks.values) {
         final v = track.valueAt(t);
-        if (v != null) current = applyProperty(current, track.property, v);
+        if (v == null) continue;
+        switch (track.property) {
+          case AnimProperty.x:
+            x = v;
+            transformDirty = true;
+          case AnimProperty.y:
+            y = v;
+            transformDirty = true;
+          case AnimProperty.rotation:
+            rot = v;
+            transformDirty = true;
+          case AnimProperty.scaleX:
+            sx = v;
+            transformDirty = true;
+          case AnimProperty.scaleY:
+            sy = v;
+            transformDirty = true;
+          case AnimProperty.opacity:
+            opacity = v.clamp(0.0, 1.0);
+            baseDirty = true;
+          case AnimProperty.fill:
+            fill = RgbaColor(v.toInt());
+            styleDirty = true;
+          case AnimProperty.stroke:
+            stroke = RgbaColor(v.toInt());
+            styleDirty = true;
+          case AnimProperty.strokeWidth:
+            strokeWidth = v < 0 ? 0 : v;
+            styleDirty = true;
+        }
+      }
+
+      if (transformDirty || baseDirty) {
+        final nextTransform = transformDirty
+            ? baseT.copyWith(x: x, y: y, rotation: rot, scaleX: sx, scaleY: sy)
+            : baseT;
+        current = current.withBase(
+          transform: nextTransform,
+          opacity: opacity,
+        );
+      }
+
+      if (styleDirty) {
+        if (current is ShapeNode) {
+          current = current.withStyle(
+            current.style.copyWith(
+              fill: fill,
+              stroke: stroke,
+              strokeWidth: strokeWidth,
+            ),
+          );
+        } else if (current is TextNode && fill != null) {
+          current = current.copyWith(fill: fill);
+        }
       }
     }
     return current;

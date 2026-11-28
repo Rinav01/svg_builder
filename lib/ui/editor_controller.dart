@@ -202,7 +202,7 @@ class EditorController extends ChangeNotifier {
   double brushSize = 8.0;
   /// Infinite Design streamline stabilizer (0.0 = raw input, 1.0 = max stabilization).
   double penStreamline = 0.5;
-  RgbaColor primaryColor = const RgbaColor(0xFF22D3EE);
+  RgbaColor primaryColor = const RgbaColor(0xFF818CF8);
 
   void setPenStreamline(double val) {
     final clamped = val.clamp(0.0, 0.95);

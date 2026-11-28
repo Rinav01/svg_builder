@@ -20,6 +20,7 @@ import 'theme/studio_theme.dart';
 import 'timeline_view.dart';
 import 'tutorial/interactive_tutorial_controller.dart';
 import 'tutorial/interactive_tutorial_overlay.dart';
+import 'widgets/glass_pod.dart';
 
 class EditorScreen extends StatefulWidget {
   const EditorScreen({
@@ -71,9 +72,7 @@ class _EditorScreenState extends State<EditorScreen>
 
     _controller.attachTickerProvider(this);
     _tutorialController = InteractiveTutorialController(_controller);
-    if (widget.startWithGuidedTutorial) {
-      _tutorialController.startTutorial();
-    }
+    _tutorialController.initUniversalTour(forceStart: widget.startWithGuidedTutorial);
 
     if (FeatureFlags.enableCollaboration) {
       final randomId = 'user_${DateTime.now().millisecondsSinceEpoch % 10000}';
@@ -544,521 +543,141 @@ class _EditorScreenState extends State<EditorScreen>
             },
             child: Scaffold(
               backgroundColor: StudioTheme.obsidianVoid,
-              appBar: AppBar(
-                toolbarHeight: 46,
-                leadingWidth: 44,
-                leading: IconButton(
-                  icon: const Icon(Icons.arrow_back_ios_new, size: 16),
-                  tooltip: 'Back to Projects',
-                  onPressed: _handleBack,
-                ),
-                titleSpacing: 0,
-                title: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Flexible(
-                      child: InkWell(
-                        onTap: _promptRenameDocument,
-                        borderRadius: BorderRadius.circular(5),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
+              body: SafeArea(
+                child: ListenableBuilder(
+                  listenable: _controller,
+                  builder: (context, _) {
+                    return LayoutBuilder(
+                      builder: (context, constraints) {
+                        final isPortraitOrNarrow = constraints.maxWidth < 860;
+                        final timelineBottomSpace = _controller.isTimelineCollapsed ? 66.0 : 236.0;
+
+                        if (isPortraitOrNarrow) {
+                          final portraitOverlayPad = EdgeInsets.fromLTRB(
+                            14,
+                            118,
+                            14,
+                            _showSidebar ? 260 : timelineBottomSpace,
+                          );
+                          return Stack(
+                            fit: StackFit.expand,
                             children: [
-                              Flexible(
-                                child: Text(
-                                  _controller.documentName,
-                                  style: const TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: StudioTheme.textPrimary,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
+                              // 1. Full-Bleed Vector Canvas
+                              CanvasView(
+                                controller: _controller,
+                                overlayPadding: portraitOverlayPad,
                               ),
-                              const SizedBox(width: 6),
-                              Text(
-                                '${_controller.document.width.toInt()}×${_controller.document.height.toInt()}',
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: StudioTheme.textMuted,
-                                  fontFamily: 'monospace',
+                              InteractiveTutorialOverlay(
+                                tutorialController: _tutorialController,
+                                onExportLottie: _exportLottie,
+                              ),
+
+                              // 2. Floating Top Header Island
+                              Positioned(
+                                top: 8,
+                                left: 10,
+                                right: 10,
+                                child: _buildFloatingTopHeaderBar(),
+                              ),
+
+                              // 3. Floating Horizontal Tool Ribbon Pod
+                              Positioned(
+                                top: 62,
+                                left: 10,
+                                right: 10,
+                                child: _buildHorizontalToolRibbon(),
+                              ),
+
+                              // 4. Floating Inspector Drawer Sheet (above Timeline when open)
+                              if (_showSidebar)
+                                Positioned(
+                                  left: 10,
+                                  right: 10,
+                                  bottom: timelineBottomSpace,
+                                  height: 240,
+                                  child: RightSidebar(
+                                    controller: _controller,
+                                    width: double.infinity,
+                                    onClose: () => setState(() => _showSidebar = false),
+                                  ),
                                 ),
+
+                              // 5. Floating Bottom Timeline Dope-Sheet Island
+                              Positioned(
+                                left: 10,
+                                right: 10,
+                                bottom: 8,
+                                child: TimelineView(controller: _controller),
                               ),
                             ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    // Subtle Auto-Save Status Dot
-                    ValueListenableBuilder<AutoSaveStatus>(
-                      valueListenable: _autoSaveService.statusNotifier,
-                      builder: (context, status, _) {
-                        if (status == AutoSaveStatus.idle) return const SizedBox.shrink();
-                        final (label, color) = switch (status) {
-                          AutoSaveStatus.saving => ('Saving...', StudioTheme.accentAmber),
-                          AutoSaveStatus.saved => ('Saved', StudioTheme.successEmerald),
-                          AutoSaveStatus.error => ('Error', StudioTheme.dangerCrimson),
-                          AutoSaveStatus.idle => ('', StudioTheme.textMuted),
-                        };
-                        return Row(
-                          mainAxisSize: MainAxisSize.min,
+                          );
+                        }
+
+                        // Tablet Landscape Full-Bleed Canvas + Floating Island Pods (`>= 860dp`, e.g. TB336FU 2560x1600)
+                        final landscapeOverlayPad = EdgeInsets.fromLTRB(
+                          80,
+                          68,
+                          _showSidebar ? 314 : 16,
+                          timelineBottomSpace,
+                        );
+
+                        return Stack(
+                          fit: StackFit.expand,
                           children: [
-                            Container(
-                              width: 6,
-                              height: 6,
-                              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                            // 1. 100% Full-Bleed Infinite Vector Canvas
+                            CanvasView(
+                              controller: _controller,
+                              overlayPadding: landscapeOverlayPad,
                             ),
-                            const SizedBox(width: 5),
-                            Text(
-                              label,
-                              style: const TextStyle(
-                                color: StudioTheme.textMuted,
-                                fontSize: 11,
+
+                            // 2. Guided Tutorial Floating Coach Pill
+                            InteractiveTutorialOverlay(
+                              tutorialController: _tutorialController,
+                              onExportLottie: _exportLottie,
+                            ),
+
+                            // 3. Floating Top Studio Island Header Bar
+                            Positioned(
+                              top: 10,
+                              left: 12,
+                              right: 12,
+                              child: _buildFloatingTopHeaderBar(),
+                            ),
+
+                            // 4. Floating Left Stylus Tool Capsule Pod
+                            Positioned(
+                              top: 66,
+                              left: 12,
+                              bottom: timelineBottomSpace,
+                              child: _buildToolPalette(),
+                            ),
+
+                            // 5. Floating Right Inspector Card Pod
+                            if (_showSidebar)
+                              Positioned(
+                                top: 66,
+                                right: 12,
+                                bottom: timelineBottomSpace,
+                                child: RightSidebar(
+                                  controller: _controller,
+                                  width: 290,
+                                  onClose: () => setState(() => _showSidebar = false),
+                                ),
                               ),
+
+                            // 6. Floating Bottom Timeline Dope-Sheet Pod
+                            Positioned(
+                              left: 12,
+                              right: 12,
+                              bottom: 10,
+                              child: TimelineView(controller: _controller),
                             ),
                           ],
                         );
                       },
-                    ),
-                  ],
-                ),
-                backgroundColor: StudioTheme.obsidianSurface,
-                foregroundColor: StudioTheme.textPrimary,
-                shape: const Border(bottom: BorderSide(color: StudioTheme.obsidianBorder)),
-                actions: [
-                  // 1. Linearity Move Segmented Workspace Mode Switcher (`Design` | `Animate`)
-                  ListenableBuilder(
-                    listenable: _controller,
-                    builder: (context, _) {
-                      final isDesign = _controller.workspaceMode == WorkspaceMode.design;
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
-                        child: Container(
-                          padding: const EdgeInsets.all(2),
-                          decoration: BoxDecoration(
-                            color: StudioTheme.obsidianVoid,
-                            borderRadius: BorderRadius.circular(7),
-                            border: Border.all(color: StudioTheme.obsidianBorder),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              _workspaceModeSegment(
-                                label: 'Design',
-                                icon: Icons.draw_outlined,
-                                isActive: isDesign,
-                                onTap: () => _controller.setWorkspaceMode(WorkspaceMode.design),
-                              ),
-                              _workspaceModeSegment(
-                                label: 'Animate',
-                                icon: Icons.movie_filter_outlined,
-                                isActive: !isDesign,
-                                showRecDot: !isDesign && _controller.autoKeyEnabled,
-                                onTap: () => _controller.setWorkspaceMode(WorkspaceMode.animate),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                  const VerticalDivider(color: StudioTheme.obsidianBorder, width: 14, indent: 12, endIndent: 12),
-
-                  // 2. Undo / Redo Cluster
-                  ListenableBuilder(
-                    listenable: _controller,
-                    builder: (context, _) => Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          icon: const Icon(Icons.undo, size: 18),
-                          tooltip: 'Undo (Ctrl+Z / 2-finger tap)',
-                          visualDensity: VisualDensity.compact,
-                          onPressed: _controller.canUndo ? _controller.undo : null,
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.redo, size: 18),
-                          tooltip: 'Redo (Ctrl+Y / 3-finger tap)',
-                          visualDensity: VisualDensity.compact,
-                          onPressed: _controller.canRedo ? _controller.redo : null,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const VerticalDivider(color: StudioTheme.obsidianBorder, width: 14, indent: 12, endIndent: 12),
-
-                  // 3. Guided Lab Toggle (Subtle Pill)
-                  ListenableBuilder(
-                    listenable: _tutorialController,
-                    builder: (context, _) {
-                      final active = _tutorialController.isActive;
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-                        child: InkWell(
-                          onTap: () {
-                            if (active) {
-                              _tutorialController.closeTutorial();
-                            } else {
-                              _tutorialController.startTutorial();
-                            }
-                          },
-                          borderRadius: BorderRadius.circular(6),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: active ? StudioTheme.accentAmberSurface : StudioTheme.obsidianElevated,
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(
-                                color: active ? StudioTheme.accentAmber : StudioTheme.obsidianBorder,
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.school_outlined,
-                                  size: 14,
-                                  color: active ? StudioTheme.accentAmberBright : StudioTheme.textSecondary,
-                                ),
-                                const SizedBox(width: 5),
-                                Text(
-                                  active ? 'Guide Active' : 'Guide',
-                                  style: TextStyle(
-                                    color: active ? StudioTheme.accentAmberBright : StudioTheme.textSecondary,
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-
-                  // 4. Lottielab Interactive Export Studio Split Button
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        InkWell(
-                          onTap: () => ExportStudioDialog.show(context, controller: _controller),
-                          borderRadius: const BorderRadius.horizontal(left: Radius.circular(6)),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-                            decoration: const BoxDecoration(
-                              color: StudioTheme.accentAmber,
-                              borderRadius: BorderRadius.horizontal(left: Radius.circular(6)),
-                            ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.bolt, size: 14, color: StudioTheme.obsidianVoid),
-                                SizedBox(width: 4),
-                                Text(
-                                  'Export',
-                                  style: TextStyle(
-                                    color: StudioTheme.obsidianVoid,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 1),
-                        PopupMenuButton<String>(
-                          tooltip: 'File & Quick Export Options',
-                          onSelected: (val) {
-                            switch (val) {
-                              case 'export_studio':
-                                ExportStudioDialog.show(context, controller: _controller);
-                              case 'lottie_file':
-                                _exportLottie();
-                              case 'svg_file':
-                                _exportSvg();
-                              case 'png_file':
-                                _exportPng();
-                              case 'share':
-                                _shareDocument();
-                              case 'save_project':
-                                _saveProject();
-                              case 'open_file':
-                                _openFile();
-                              case 'svg_code':
-                                _showExportDialog();
-                              case 'perf_hud':
-                                _controller.togglePerformanceHud();
-                              case 'stress_benchmark':
-                                final stressDoc = SampleProjectsCatalog.buildStressTestDocument(nodeCount: 250);
-                                _controller.reset(stressDoc);
-                                _controller.setDocumentName('120Hz Stress Benchmark (250 Nodes)');
-                                if (!_controller.showPerformanceHud) {
-                                  _controller.togglePerformanceHud();
-                                }
-                                _controller.play();
-                              case 'complex_rig_benchmark':
-                                final complexDoc = SampleProjectsCatalog.buildComplexElementsStressDocument();
-                                _controller.reset(complexDoc);
-                                _controller.setDocumentName('Complex Vector Rig (6,000+ Segs)');
-                                if (!_controller.showPerformanceHud) {
-                                  _controller.togglePerformanceHud();
-                                }
-                                _controller.play();
-                              case 'gestures_guide':
-                                OnboardingGuideDialog.show(context);
-                            }
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
-                            decoration: const BoxDecoration(
-                              color: StudioTheme.accentAmber,
-                              borderRadius: BorderRadius.horizontal(right: Radius.circular(6)),
-                            ),
-                            child: const Icon(Icons.keyboard_arrow_down, size: 16, color: StudioTheme.obsidianVoid),
-                          ),
-                          itemBuilder: (context) => [
-                            const PopupMenuItem(
-                              value: 'export_studio',
-                              child: Row(
-                                children: [
-                                  Icon(Icons.bolt, size: 16, color: StudioTheme.accentAmberBright),
-                                  SizedBox(width: 10),
-                                  Text('Open Export Studio (Live Preview)...', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
-                                ],
-                              ),
-                            ),
-                            const PopupMenuDivider(),
-                            const PopupMenuItem(
-                              value: 'lottie_file',
-                              child: Row(
-                                children: [
-                                  Icon(Icons.animation, size: 16, color: StudioTheme.accentAmberBright),
-                                  SizedBox(width: 10),
-                                  Text('Quick Export Lottie (.json)', style: TextStyle(fontSize: 12.5)),
-                                ],
-                              ),
-                            ),
-                            const PopupMenuItem(
-                              value: 'svg_file',
-                              child: Row(
-                                children: [
-                                  Icon(Icons.code, size: 16, color: StudioTheme.accentCyanBright),
-                                  SizedBox(width: 10),
-                                  Text('Quick Export Vector SVG (.svg)', style: TextStyle(fontSize: 12.5)),
-                                ],
-                              ),
-                            ),
-                            const PopupMenuItem(
-                              value: 'png_file',
-                              child: Row(
-                                children: [
-                                  Icon(Icons.image_outlined, size: 16, color: StudioTheme.textSecondary),
-                                  SizedBox(width: 10),
-                                  Text('Quick Export PNG (1x / 2x / 4x)...', style: TextStyle(fontSize: 12.5)),
-                                ],
-                              ),
-                            ),
-                            const PopupMenuDivider(),
-                            const PopupMenuItem(
-                              value: 'share',
-                              child: Row(
-                                children: [
-                                  Icon(Icons.ios_share, size: 16, color: StudioTheme.textSecondary),
-                                  SizedBox(width: 10),
-                                  Text('Share Drawing...', style: TextStyle(fontSize: 12.5)),
-                                ],
-                              ),
-                            ),
-                            const PopupMenuItem(
-                              value: 'save_project',
-                              child: Row(
-                                children: [
-                                  Icon(Icons.save_outlined, size: 16, color: StudioTheme.textSecondary),
-                                  SizedBox(width: 10),
-                                  Text('Save Project (.svgb)', style: TextStyle(fontSize: 12.5)),
-                                ],
-                              ),
-                            ),
-                            const PopupMenuItem(
-                              value: 'open_file',
-                              child: Row(
-                                children: [
-                                  Icon(Icons.folder_open, size: 16, color: StudioTheme.textSecondary),
-                                  SizedBox(width: 10),
-                                  Text('Open File...', style: TextStyle(fontSize: 12.5)),
-                                ],
-                              ),
-                            ),
-                            const PopupMenuItem(
-                              value: 'svg_code',
-                              child: Row(
-                                children: [
-                                  Icon(Icons.data_object, size: 16, color: StudioTheme.textSecondary),
-                                  SizedBox(width: 10),
-                                  Text('Inspect SVG Code', style: TextStyle(fontSize: 12.5)),
-                                ],
-                              ),
-                            ),
-                            const PopupMenuDivider(),
-                            const PopupMenuItem(
-                              value: 'perf_hud',
-                              child: Row(
-                                children: [
-                                  Icon(Icons.speed, size: 16, color: StudioTheme.accentCyanBright),
-                                  SizedBox(width: 10),
-                                  Text('Toggle 120Hz FPS Telemetry HUD', style: TextStyle(fontSize: 12.5)),
-                                ],
-                              ),
-                            ),
-                            const PopupMenuItem(
-                              value: 'stress_benchmark',
-                              child: Row(
-                                children: [
-                                  Icon(Icons.memory, size: 16, color: StudioTheme.accentAmberBright),
-                                  SizedBox(width: 10),
-                                  Text('Run 250-Node 120Hz Stress Benchmark', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
-                                ],
-                              ),
-                            ),
-                            const PopupMenuItem(
-                              value: 'complex_rig_benchmark',
-                              child: Row(
-                                children: [
-                                  Icon(Icons.hub_outlined, size: 16, color: StudioTheme.accentCyanBright),
-                                  SizedBox(width: 10),
-                                  Text('Run Complex Vector Rig Benchmark', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
-                                ],
-                              ),
-                            ),
-                            const PopupMenuItem(
-                              value: 'gestures_guide',
-                              child: Row(
-                                children: [
-                                  Icon(Icons.help_outline, size: 16, color: StudioTheme.textSecondary),
-                                  SizedBox(width: 10),
-                                  Text('Studio Shortcuts & Gestures', style: TextStyle(fontSize: 12.5)),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  IconButton(
-                    icon: Icon(
-                      Icons.view_sidebar_outlined,
-                      size: 18,
-                      color: _showSidebar ? StudioTheme.accentCyanBright : StudioTheme.textSecondary,
-                    ),
-                    tooltip: 'Toggle Inspector',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () {
-                      setState(() {
-                        _showSidebar = !_showSidebar;
-                      });
-                    },
-                  ),
-                  const SizedBox(width: 6),
-                ],
-              ),
-              body: LayoutBuilder(
-                builder: (context, constraints) {
-                  final isPortraitOrNarrow = constraints.maxWidth < 860;
-
-                  if (isPortraitOrNarrow) {
-                    // Tablet Portrait / Split-Screen Layout matching Inspiration Image 2:
-                    // [Horizontal Tool Ribbon] -> [Canvas + Tutorial Coach] -> [Inline Inspector] -> [Timeline]
-                    return Column(
-                      children: [
-                        _buildHorizontalToolRibbon(),
-                        Expanded(
-                          flex: _showSidebar ? 5 : 9,
-                          child: ClipRect(
-                            child: Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                CanvasView(controller: _controller),
-                                InteractiveTutorialOverlay(
-                                  tutorialController: _tutorialController,
-                                  onExportLottie: _exportLottie,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        if (_showSidebar)
-                          Expanded(
-                            flex: 4,
-                            child: Container(
-                              decoration: const BoxDecoration(
-                                border: Border(top: BorderSide(color: StudioTheme.obsidianBorder)),
-                              ),
-                              child: RightSidebar(
-                                controller: _controller,
-                                width: double.infinity,
-                                onClose: () => setState(() => _showSidebar = false),
-                              ),
-                            ),
-                          ),
-                        SafeArea(
-                          top: false,
-                          left: false,
-                          right: false,
-                          bottom: true,
-                          child: TimelineView(controller: _controller),
-                        ),
-                      ],
                     );
-                  }
-
-                  // Tablet Landscape Layout (`>= 860dp`, e.g., TB336FU 2560x1600):
-                  // [Left Vertical Stylus Dock] | [Center Infinite Canvas + Coach] | [Right Docked Inspector]
-                  return Column(
-                    children: [
-                      Expanded(
-                        child: Row(
-                          children: [
-                            _buildToolPalette(),
-                            Expanded(
-                              child: ClipRect(
-                                child: Stack(
-                                  fit: StackFit.expand,
-                                  children: [
-                                    CanvasView(controller: _controller),
-                                    InteractiveTutorialOverlay(
-                                      tutorialController: _tutorialController,
-                                      onExportLottie: _exportLottie,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            if (_showSidebar)
-                              RightSidebar(
-                                controller: _controller,
-                                onClose: () => setState(() => _showSidebar = false),
-                              ),
-                          ],
-                        ),
-                      ),
-                      SafeArea(
-                        top: false,
-                        left: false,
-                        right: false,
-                        bottom: true,
-                        child: TimelineView(controller: _controller),
-                      ),
-                    ],
-                  );
-                },
+                  },
+                ),
               ),
             ),
           ),
@@ -1067,16 +686,477 @@ class _EditorScreenState extends State<EditorScreen>
     );
   }
 
+  Widget _buildFloatingTopHeaderBar() {
+    final highLoadPlaying =
+        _controller.isPlaying && _controller.document.animations.length > 80;
+
+    return GlassPod(
+      height: 48,
+      borderRadius: 14,
+      enableBlur: !highLoadPlaying,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Row(
+        children: [
+          // Left: Back & Document Identity Pill
+          IconButton(
+            icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 15, color: StudioTheme.textSecondary),
+            tooltip: 'Back to Projects',
+            visualDensity: VisualDensity.compact,
+            onPressed: _handleBack,
+          ),
+          Flexible(
+            child: InkWell(
+              onTap: _promptRenameDocument,
+              borderRadius: BorderRadius.circular(8),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: StudioTheme.glassElevatedFill,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: StudioTheme.glassRimSubtle, width: 0.8),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.gesture, size: 14, color: StudioTheme.accentCyanBright),
+                    const SizedBox(width: 7),
+                    Flexible(
+                      child: Text(
+                        _controller.documentName,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: StudioTheme.textPrimary,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: StudioTheme.obsidianVoid,
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      child: Text(
+                        '${_controller.document.width.toInt()}×${_controller.document.height.toInt()}',
+                        style: const TextStyle(
+                          fontSize: 10,
+                          color: StudioTheme.textMuted,
+                          fontFamily: 'monospace',
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          // Auto-Save Status Dot
+          ValueListenableBuilder<AutoSaveStatus>(
+            valueListenable: _autoSaveService.statusNotifier,
+            builder: (context, status, _) {
+              if (status == AutoSaveStatus.idle) return const SizedBox.shrink();
+              final (label, color) = switch (status) {
+                AutoSaveStatus.saving => ('Saving', StudioTheme.accentAmber),
+                AutoSaveStatus.saved => ('Saved', StudioTheme.successEmerald),
+                AutoSaveStatus.error => ('Error', StudioTheme.dangerCrimson),
+                AutoSaveStatus.idle => ('', StudioTheme.textMuted),
+              };
+              return Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: StudioTheme.obsidianVoid,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      label,
+                      style: const TextStyle(
+                        color: StudioTheme.textMuted,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+
+          const Spacer(),
+
+          // Center: Linearity Move Segmented Workspace Mode Switcher (`Design` | `Animate`)
+          Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: StudioTheme.obsidianVoid,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _workspaceModeSegment(
+                  label: 'Design',
+                  icon: Icons.draw_outlined,
+                  isActive: _controller.workspaceMode == WorkspaceMode.design,
+                  onTap: () => _controller.setWorkspaceMode(WorkspaceMode.design),
+                ),
+                _workspaceModeSegment(
+                  label: 'Animate',
+                  icon: Icons.movie_filter_outlined,
+                  isActive: _controller.workspaceMode == WorkspaceMode.animate,
+                  showRecDot: _controller.workspaceMode == WorkspaceMode.animate &&
+                      _controller.autoKeyEnabled,
+                  onTap: () => _controller.setWorkspaceMode(WorkspaceMode.animate),
+                ),
+              ],
+            ),
+          ),
+
+          const Spacer(),
+
+          // Right: Undo/Redo Pill Cluster + Guide + Export Split Pill + Inspector Toggle
+          Container(
+            decoration: BoxDecoration(
+              color: StudioTheme.obsidianElevated,
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.undo_rounded, size: 17),
+                  tooltip: 'Undo (Ctrl+Z / 2-finger tap)',
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                  padding: EdgeInsets.zero,
+                  onPressed: _controller.canUndo ? _controller.undo : null,
+                ),
+                IconButton(
+                  icon: const Icon(Icons.redo_rounded, size: 17),
+                  tooltip: 'Redo (Ctrl+Y / 3-finger tap)',
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                  padding: EdgeInsets.zero,
+                  onPressed: _controller.canRedo ? _controller.redo : null,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+
+          // Dedicated "Take Guided Tour" Replay Button (Universal Tour Flag)
+          ListenableBuilder(
+            listenable: _tutorialController,
+            builder: (context, _) {
+              final active = _tutorialController.isActive;
+              return Tooltip(
+                message: active
+                    ? 'Dismiss Guided Tour'
+                    : 'Take Interactive 6-Step Guided Tour Again',
+                child: InkWell(
+                  onTap: () {
+                    if (active) {
+                      _tutorialController.closeTutorial();
+                    } else {
+                      _tutorialController.restartTourExplicitly();
+                    }
+                  },
+                  borderRadius: BorderRadius.circular(9),
+                  child: Container(
+                    height: 32,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    decoration: BoxDecoration(
+                      color: active ? StudioTheme.accentAmberSurface : StudioTheme.glassElevatedFill,
+                      borderRadius: BorderRadius.circular(9),
+                      border: Border.all(
+                        color: active ? StudioTheme.accentAmber : StudioTheme.glassRimSubtle,
+                        width: 0.8,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          active ? Icons.explore : Icons.explore_outlined,
+                          size: 14,
+                          color: active ? StudioTheme.accentAmberBright : StudioTheme.accentCyanBright,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          active ? 'Tour Active' : 'Take Tour',
+                          style: TextStyle(
+                            color: active ? StudioTheme.accentAmberBright : StudioTheme.textPrimary,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+          const SizedBox(width: 8),
+
+          // Export Studio Split Button Pill
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              InkWell(
+                onTap: () => ExportStudioDialog.show(context, controller: _controller),
+                borderRadius: const BorderRadius.horizontal(left: Radius.circular(9)),
+                child: Container(
+                  height: 32,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: const BoxDecoration(
+                    color: StudioTheme.accentAmber,
+                    borderRadius: BorderRadius.horizontal(left: Radius.circular(9)),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.bolt_rounded, size: 15, color: StudioTheme.obsidianVoid),
+                      SizedBox(width: 4),
+                      Text(
+                        'Export',
+                        style: TextStyle(
+                          color: StudioTheme.obsidianVoid,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 1),
+              PopupMenuButton<String>(
+                tooltip: 'File & Quick Export Options',
+                onSelected: (val) {
+                  switch (val) {
+                    case 'export_studio':
+                      ExportStudioDialog.show(context, controller: _controller);
+                    case 'lottie_file':
+                      _exportLottie();
+                    case 'svg_file':
+                      _exportSvg();
+                    case 'png_file':
+                      _exportPng();
+                    case 'share':
+                      _shareDocument();
+                    case 'save_project':
+                      _saveProject();
+                    case 'open_file':
+                      _openFile();
+                    case 'svg_code':
+                      _showExportDialog();
+                    case 'perf_hud':
+                      _controller.togglePerformanceHud();
+                    case 'stress_benchmark':
+                      final stressDoc = SampleProjectsCatalog.buildStressTestDocument(nodeCount: 250);
+                      _controller.reset(stressDoc);
+                      _controller.setDocumentName('120Hz Stress Benchmark (250 Nodes)');
+                      if (!_controller.showPerformanceHud) {
+                        _controller.togglePerformanceHud();
+                      }
+                      _controller.play();
+                    case 'complex_rig_benchmark':
+                      final complexDoc = SampleProjectsCatalog.buildComplexElementsStressDocument();
+                      _controller.reset(complexDoc);
+                      _controller.setDocumentName('Complex Vector Rig (6,000+ Segs)');
+                      if (!_controller.showPerformanceHud) {
+                        _controller.togglePerformanceHud();
+                      }
+                      _controller.play();
+                    case 'gestures_guide':
+                      OnboardingGuideDialog.show(context);
+                  }
+                },
+                child: Container(
+                  height: 32,
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  decoration: const BoxDecoration(
+                    color: StudioTheme.accentAmber,
+                    borderRadius: BorderRadius.horizontal(right: Radius.circular(9)),
+                  ),
+                  child: const Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: StudioTheme.obsidianVoid),
+                ),
+                itemBuilder: (context) => [
+                  const PopupMenuItem(
+                    value: 'export_studio',
+                    child: Row(
+                      children: [
+                        Icon(Icons.bolt, size: 16, color: StudioTheme.accentAmberBright),
+                        SizedBox(width: 10),
+                        Text('Open Export Studio (Live Preview)...', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                      ],
+                    ),
+                  ),
+                  const PopupMenuDivider(),
+                  const PopupMenuItem(
+                    value: 'lottie_file',
+                    child: Row(
+                      children: [
+                        Icon(Icons.animation, size: 16, color: StudioTheme.accentAmberBright),
+                        SizedBox(width: 10),
+                        Text('Quick Export Lottie (.json)', style: TextStyle(fontSize: 12.5)),
+                      ],
+                    ),
+                  ),
+                  const PopupMenuItem(
+                    value: 'svg_file',
+                    child: Row(
+                      children: [
+                        Icon(Icons.code, size: 16, color: StudioTheme.accentCyanBright),
+                        SizedBox(width: 10),
+                        Text('Quick Export Vector SVG (.svg)', style: TextStyle(fontSize: 12.5)),
+                      ],
+                    ),
+                  ),
+                  const PopupMenuItem(
+                    value: 'png_file',
+                    child: Row(
+                      children: [
+                        Icon(Icons.image_outlined, size: 16, color: StudioTheme.textSecondary),
+                        SizedBox(width: 10),
+                        Text('Quick Export PNG (1x / 2x / 4x)...', style: TextStyle(fontSize: 12.5)),
+                      ],
+                    ),
+                  ),
+                  const PopupMenuDivider(),
+                  const PopupMenuItem(
+                    value: 'share',
+                    child: Row(
+                      children: [
+                        Icon(Icons.ios_share, size: 16, color: StudioTheme.textSecondary),
+                        SizedBox(width: 10),
+                        Text('Share Drawing...', style: TextStyle(fontSize: 12.5)),
+                      ],
+                    ),
+                  ),
+                  const PopupMenuItem(
+                    value: 'save_project',
+                    child: Row(
+                      children: [
+                        Icon(Icons.save_outlined, size: 16, color: StudioTheme.textSecondary),
+                        SizedBox(width: 10),
+                        Text('Save Project (.svgb)', style: TextStyle(fontSize: 12.5)),
+                      ],
+                    ),
+                  ),
+                  const PopupMenuItem(
+                    value: 'open_file',
+                    child: Row(
+                      children: [
+                        Icon(Icons.folder_open, size: 16, color: StudioTheme.textSecondary),
+                        SizedBox(width: 10),
+                        Text('Open File...', style: TextStyle(fontSize: 12.5)),
+                      ],
+                    ),
+                  ),
+                  const PopupMenuItem(
+                    value: 'svg_code',
+                    child: Row(
+                      children: [
+                        Icon(Icons.data_object, size: 16, color: StudioTheme.textSecondary),
+                        SizedBox(width: 10),
+                        Text('Inspect SVG Code', style: TextStyle(fontSize: 12.5)),
+                      ],
+                    ),
+                  ),
+                  const PopupMenuDivider(),
+                  const PopupMenuItem(
+                    value: 'perf_hud',
+                    child: Row(
+                      children: [
+                        Icon(Icons.speed, size: 16, color: StudioTheme.accentCyanBright),
+                        SizedBox(width: 10),
+                        Text('Toggle 120Hz FPS Telemetry HUD', style: TextStyle(fontSize: 12.5)),
+                      ],
+                    ),
+                  ),
+                  const PopupMenuItem(
+                    value: 'stress_benchmark',
+                    child: Row(
+                      children: [
+                        Icon(Icons.memory, size: 16, color: StudioTheme.accentAmberBright),
+                        SizedBox(width: 10),
+                        Text('Run 250-Node 120Hz Stress Benchmark', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                      ],
+                    ),
+                  ),
+                  const PopupMenuItem(
+                    value: 'complex_rig_benchmark',
+                    child: Row(
+                      children: [
+                        Icon(Icons.hub_outlined, size: 16, color: StudioTheme.accentCyanBright),
+                        SizedBox(width: 10),
+                        Text('Run Complex Vector Rig Benchmark', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                      ],
+                    ),
+                  ),
+                  const PopupMenuItem(
+                    value: 'gestures_guide',
+                    child: Row(
+                      children: [
+                        Icon(Icons.help_outline, size: 16, color: StudioTheme.textSecondary),
+                        SizedBox(width: 10),
+                        Text('Studio Shortcuts & Gestures', style: TextStyle(fontSize: 12.5)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(width: 8),
+
+          // Inspector Toggle Pill Button
+          InkWell(
+            onTap: () => setState(() => _showSidebar = !_showSidebar),
+            borderRadius: BorderRadius.circular(9),
+            child: Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: _showSidebar ? StudioTheme.accentCyanSurface : StudioTheme.obsidianElevated,
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: Icon(
+                Icons.tune_rounded,
+                size: 16,
+                color: _showSidebar ? StudioTheme.accentCyanBright : StudioTheme.textSecondary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildHorizontalToolRibbon() {
     return ListenableBuilder(
       listenable: _controller,
       builder: (context, _) {
-        return Container(
+        final highLoadPlaying =
+            _controller.isPlaying && _controller.document.animations.length > 80;
+        return GlassPod(
           height: 46,
-          decoration: const BoxDecoration(
-            color: StudioTheme.obsidianSurface,
-            border: Border(bottom: BorderSide(color: StudioTheme.obsidianBorder)),
-          ),
+          borderRadius: 14,
+          enableBlur: !highLoadPlaying,
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -1118,12 +1198,12 @@ class _EditorScreenState extends State<EditorScreen>
       padding: const EdgeInsets.symmetric(horizontal: 2),
       child: InkWell(
         onTap: () => _controller.currentTool = tool,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(9),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
-            color: isSelected ? StudioTheme.accentCyanSurface : Colors.transparent,
-            borderRadius: BorderRadius.circular(6),
+            color: isSelected ? StudioTheme.accentCyan : Colors.transparent,
+            borderRadius: BorderRadius.circular(9),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -1131,7 +1211,7 @@ class _EditorScreenState extends State<EditorScreen>
               Icon(
                 icon,
                 size: 15,
-                color: isSelected ? StudioTheme.accentCyanBright : StudioTheme.textSecondary,
+                color: isSelected ? StudioTheme.textPrimary : StudioTheme.textSecondary,
               ),
               const SizedBox(width: 5),
               Text(
@@ -1139,7 +1219,7 @@ class _EditorScreenState extends State<EditorScreen>
                 style: TextStyle(
                   color: isSelected ? StudioTheme.textPrimary : StudioTheme.textSecondary,
                   fontSize: 11.5,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                 ),
               ),
             ],
@@ -1153,112 +1233,112 @@ class _EditorScreenState extends State<EditorScreen>
     return ListenableBuilder(
       listenable: _controller,
       builder: (context, _) {
-        return Container(
-          width: 52,
-          decoration: const BoxDecoration(
-            color: StudioTheme.obsidianSurface,
-            border: Border(right: BorderSide(color: StudioTheme.obsidianBorder)),
-          ),
+        final highLoadPlaying =
+            _controller.isPlaying && _controller.document.animations.length > 80;
+        return GlassPod(
+          width: 56,
+          borderRadius: 16,
+          enableBlur: !highLoadPlaying,
           child: Column(
             children: [
-              const SizedBox(height: 8),
-              _toolButton(
-                icon: Icons.near_me_outlined,
-                tool: EditorTool.select,
-                tooltip: 'Select & Transform (V)',
-              ),
-              _toolButton(
-                icon: Icons.timeline,
-                tool: EditorTool.nodeEdit,
-                tooltip: 'Direct Node Edit (A)',
-              ),
-              _toolButton(
-                icon: Icons.edit_outlined,
-                tool: EditorTool.pen,
-                tooltip: 'Stylus Vector Pen (P)',
-              ),
-              _toolButton(
-                icon: Icons.auto_fix_normal_outlined,
-                tool: EditorTool.eraser,
-                tooltip: 'Vector Eraser (E)',
-              ),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                child: Divider(color: StudioTheme.obsidianBorder, height: 1),
-              ),
-              _toolButton(
-                icon: Icons.crop_square_rounded,
-                tool: EditorTool.rectangle,
-                tooltip: 'Rectangle (R)',
-              ),
-              _toolButton(
-                icon: Icons.circle_outlined,
-                tool: EditorTool.ellipse,
-                tooltip: 'Ellipse (O)',
-              ),
-              _toolButton(
-                icon: Icons.star_border_rounded,
-                tool: EditorTool.star,
-                tooltip: 'Star / Badge Polygon',
-              ),
-              _toolButton(
-                icon: Icons.title,
-                tool: EditorTool.text,
-                tooltip: 'Text (T)',
-              ),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                child: Divider(color: StudioTheme.obsidianBorder, height: 1),
-              ),
-              // Pen-only vs Touch Inking toggle
-              IconButton(
-                icon: Icon(
-                  _controller.penOnlyMode ? Icons.draw_outlined : Icons.touch_app_outlined,
-                  color: _controller.penOnlyMode ? StudioTheme.accentCyanBright : StudioTheme.textMuted,
-                  size: 17,
+              // Scrollable upper tool section inside the floating capsule
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _toolButton(
+                        icon: Icons.near_me_outlined,
+                        tool: EditorTool.select,
+                        tooltip: 'Select & Transform (V)',
+                      ),
+                      _toolButton(
+                        icon: Icons.timeline,
+                        tool: EditorTool.nodeEdit,
+                        tooltip: 'Direct Node Edit (A)',
+                      ),
+                      _toolButton(
+                        icon: Icons.edit_outlined,
+                        tool: EditorTool.pen,
+                        tooltip: 'Stylus Vector Pen (P)',
+                      ),
+                      _toolButton(
+                        icon: Icons.auto_fix_normal_outlined,
+                        tool: EditorTool.eraser,
+                        tooltip: 'Vector Eraser (E)',
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                        child: Container(height: 1, color: StudioTheme.obsidianElevated),
+                      ),
+                      _toolButton(
+                        icon: Icons.crop_square_rounded,
+                        tool: EditorTool.rectangle,
+                        tooltip: 'Rectangle (R)',
+                      ),
+                      _toolButton(
+                        icon: Icons.circle_outlined,
+                        tool: EditorTool.ellipse,
+                        tooltip: 'Ellipse (O)',
+                      ),
+                      _toolButton(
+                        icon: Icons.star_border_rounded,
+                        tool: EditorTool.star,
+                        tooltip: 'Star / Badge Polygon',
+                      ),
+                      _toolButton(
+                        icon: Icons.title,
+                        tool: EditorTool.text,
+                        tooltip: 'Text (T)',
+                      ),
+                    ],
+                  ),
                 ),
-                tooltip: _controller.penOnlyMode
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Container(height: 1, color: StudioTheme.obsidianElevated),
+              ),
+              const SizedBox(height: 6),
+              // Pen-only vs Touch Inking Pill Toggle
+              Tooltip(
+                message: _controller.penOnlyMode
                     ? 'Stylus Mode: Fingers Pan/Zoom, Stylus Draws'
                     : 'Touch Mode: Fingers Also Draw',
-                onPressed: () {
-                  setState(() {
-                    _controller.penOnlyMode = !_controller.penOnlyMode;
-                  });
-                },
-              ),
-              const Spacer(),
-              // Linearity Curve Quick Document Swatch Dots (1-tap color switching)
-              for (final c in _controller.documentColors.take(3))
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: GestureDetector(
-                    onTap: () {
-                      setState(() {
-                        _controller.primaryColor = c;
-                      });
-                    },
-                    child: Container(
-                      width: 13,
-                      height: 13,
-                      decoration: BoxDecoration(
-                        color: Color(c.value),
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: _controller.primaryColor == c
-                              ? StudioTheme.textPrimary
-                              : StudioTheme.obsidianBorderBright,
-                          width: _controller.primaryColor == c ? 1.5 : 1.0,
-                        ),
-                      ),
+                child: InkWell(
+                  onTap: () {
+                    setState(() {
+                      _controller.penOnlyMode = !_controller.penOnlyMode;
+                    });
+                  },
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    width: 38,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      color: _controller.penOnlyMode
+                          ? StudioTheme.accentCyanSurface
+                          : StudioTheme.obsidianElevated,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      _controller.penOnlyMode ? Icons.draw_outlined : Icons.touch_app_outlined,
+                      color: _controller.penOnlyMode
+                          ? StudioTheme.accentCyanBright
+                          : StudioTheme.textSecondary,
+                      size: 16,
                     ),
                   ),
                 ),
-              const SizedBox(height: 2),
-              // Compact Active Color Swatch + Brush Size Scrubber at bottom of rail
+              ),
+              const SizedBox(height: 8),
+              // Active Color Orb + Vertical Brush Size Scrubber Capsule
               GestureDetector(
                 onVerticalDragUpdate: (details) {
                   setState(() {
-                    _controller.brushSize = (_controller.brushSize - details.delta.dy * 0.25).clamp(1.0, 64.0);
+                    _controller.brushSize =
+                        (_controller.brushSize - details.delta.dy * 0.25).clamp(1.0, 64.0);
                   });
                 },
                 onTap: () async {
@@ -1274,32 +1354,49 @@ class _EditorScreenState extends State<EditorScreen>
                   }
                 },
                 child: Tooltip(
-                  message: 'Active Color & Brush (${_controller.brushSize.toInt()}px — Drag vertically to resize)',
-                  child: Column(
-                    children: [
-                      Container(
-                        width: 24,
-                        height: 24,
-                        decoration: BoxDecoration(
-                          color: Color(_controller.primaryColor.value),
-                          shape: BoxShape.circle,
-                          border: Border.all(color: StudioTheme.textPrimary, width: 1.5),
+                  message:
+                      'Active Color & Brush (${_controller.brushSize.toInt()}px — Drag vertically to resize)',
+                  child: Container(
+                    width: 42,
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    decoration: BoxDecoration(
+                      color: StudioTheme.obsidianElevated,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 24,
+                          height: 24,
+                          decoration: BoxDecoration(
+                            color: Color(_controller.primaryColor.value),
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Color(_controller.primaryColor.value).withValues(alpha: 0.4),
+                                blurRadius: 8,
+                              ),
+                            ],
+                            border: Border.all(color: StudioTheme.textPrimary, width: 1.5),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '${_controller.brushSize.toInt()}px',
-                        style: const TextStyle(
-                          color: StudioTheme.textSecondary,
-                          fontSize: 9.5,
-                          fontFamily: 'monospace',
+                        const SizedBox(height: 4),
+                        Text(
+                          '${_controller.brushSize.toInt()}px',
+                          style: const TextStyle(
+                            color: StudioTheme.textSecondary,
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w600,
+                            fontFamily: 'monospace',
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 8),
             ],
           ),
         );
@@ -1318,35 +1415,35 @@ class _EditorScreenState extends State<EditorScreen>
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
         decoration: BoxDecoration(
-          color: isActive ? StudioTheme.obsidianElevated : Colors.transparent,
-          borderRadius: BorderRadius.circular(5),
+          color: isActive ? StudioTheme.obsidianCard : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
               icon,
-              size: 13,
+              size: 13.5,
               color: isActive ? StudioTheme.accentCyanBright : StudioTheme.textMuted,
             ),
-            const SizedBox(width: 5),
+            const SizedBox(width: 6),
             Text(
               label,
               style: TextStyle(
                 color: isActive ? StudioTheme.textPrimary : StudioTheme.textSecondary,
-                fontSize: 11.5,
+                fontSize: 12,
                 fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
               ),
             ),
             if (showRecDot) ...[
-              const SizedBox(width: 5),
+              const SizedBox(width: 6),
               Container(
                 width: 6,
                 height: 6,
                 decoration: const BoxDecoration(
-                  color: StudioTheme.accentAmber,
+                  color: StudioTheme.accentAmberBright,
                   shape: BoxShape.circle,
                 ),
               ),
@@ -1364,41 +1461,33 @@ class _EditorScreenState extends State<EditorScreen>
   }) {
     final isSelected = _controller.currentTool == tool;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      padding: const EdgeInsets.symmetric(vertical: 2.5),
       child: Tooltip(
         message: tooltip,
         child: InkWell(
           onTap: () => _controller.currentTool = tool,
-          borderRadius: BorderRadius.circular(7),
-          child: Container(
-            width: 38,
+          borderRadius: BorderRadius.circular(11),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 140),
+            width: 40,
             height: 36,
             decoration: BoxDecoration(
-              color: isSelected ? StudioTheme.accentCyanSurface : Colors.transparent,
-              borderRadius: BorderRadius.circular(7),
-            ),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                if (isSelected)
-                  Positioned(
-                    left: 0,
-                    top: 8,
-                    bottom: 8,
-                    child: Container(
-                      width: 2.5,
-                      decoration: BoxDecoration(
-                        color: StudioTheme.accentCyanBright,
-                        borderRadius: BorderRadius.circular(2),
+              color: isSelected ? StudioTheme.accentCyan : Colors.transparent,
+              borderRadius: BorderRadius.circular(11),
+              boxShadow: isSelected
+                  ? [
+                      BoxShadow(
+                        color: StudioTheme.accentCyan.withValues(alpha: 0.35),
+                        blurRadius: 10,
+                        offset: const Offset(0, 3),
                       ),
-                    ),
-                  ),
-                Icon(
-                  icon,
-                  size: 18,
-                  color: isSelected ? StudioTheme.accentCyanBright : StudioTheme.textSecondary,
-                ),
-              ],
+                    ]
+                  : null,
+            ),
+            child: Icon(
+              icon,
+              size: 18,
+              color: isSelected ? StudioTheme.textPrimary : StudioTheme.textSecondary,
             ),
           ),
         ),

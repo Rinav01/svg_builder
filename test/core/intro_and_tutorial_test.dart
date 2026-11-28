@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:svg_builder/core/core.dart';
+import 'package:svg_builder/services/studio_tour_service.dart';
 import 'package:svg_builder/ui/editor_controller.dart';
 import 'package:svg_builder/ui/tutorial/interactive_tutorial_controller.dart';
 
@@ -171,6 +172,48 @@ void main() {
       expect(editor.getKeyframe(rectId, AnimProperty.x, 1.5)?.value, 140.0);
 
       editor.dispose();
+    });
+
+    test('Universal Guided Tour Flag (StudioTourService) auto-starts once and replays on dedicated button click', () async {
+      // 1. First-time user: universal flag is false -> initUniversalTour() auto-starts tour
+      StudioTourService.instance.setCompletedForTesting(false);
+      expect(StudioTourService.instance.hasCompletedGuidedTour, isFalse);
+
+      final editor1 = EditorController(SampleProjectsCatalog.buildGuidedTutorialStarterDocument());
+      final tutorial1 = InteractiveTutorialController(editor1);
+      await tutorial1.initUniversalTour();
+      expect(tutorial1.isActive, isTrue);
+      expect(tutorial1.currentStepIndex, 0);
+
+      // 2. Dismissing (or completing) the tour sets the single universal flag to true
+      tutorial1.closeTutorial();
+      expect(tutorial1.isActive, isFalse);
+      expect(StudioTourService.instance.hasCompletedGuidedTour, isTrue);
+
+      // 3. Subsequent editor sessions do NOT auto-start the tour because hasCompletedGuidedTour is true
+      final editor2 = EditorController(SampleProjectsCatalog.buildGuidedTutorialStarterDocument());
+      final tutorial2 = InteractiveTutorialController(editor2);
+      await tutorial2.initUniversalTour();
+      expect(tutorial2.isActive, isFalse);
+
+      // 4. Clicking the dedicated "Take Tour" button calls restartTourExplicitly(), resetting the flag and starting Step 1
+      await tutorial2.restartTourExplicitly();
+      expect(StudioTourService.instance.hasCompletedGuidedTour, isFalse);
+      expect(tutorial2.isActive, isTrue);
+      expect(tutorial2.currentStepIndex, 0);
+
+      // 5. Completing all 6 steps automatically marks the universal flag as true
+      for (var i = 0; i < 6; i++) {
+        tutorial2.performCurrentStepDemo();
+      }
+      expect(tutorial2.isCompleted, isTrue);
+      expect(StudioTourService.instance.hasCompletedGuidedTour, isTrue);
+
+      editor2.pause();
+      tutorial1.dispose();
+      editor1.dispose();
+      tutorial2.dispose();
+      editor2.dispose();
     });
   });
 }

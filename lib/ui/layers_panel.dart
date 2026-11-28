@@ -25,15 +25,15 @@ class LayersPanel extends StatelessWidget {
         final totalLayers = layers.length;
 
         return Material(
-          color: StudioTheme.obsidianSurface,
+          color: Colors.transparent,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Subtle Layer Action Bar
+              // Subtle Glass Layer Action Bar
               Container(
-                height: 36,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                color: StudioTheme.obsidianSurface,
+                height: 38,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                color: Colors.transparent,
                 child: Row(
                   children: [
                     const Text(
@@ -73,7 +73,6 @@ class LayersPanel extends StatelessWidget {
                   ],
                 ),
               ),
-              const Divider(color: StudioTheme.obsidianBorder, height: 1),
 
               // Reorderable Layer Tree
               Expanded(
@@ -122,9 +121,18 @@ class LayersPanel extends StatelessWidget {
     final isGroup = layer is GroupNode;
     final children = isGroup ? layer.children.reversed.toList() : const <Node>[];
 
-    return Material(
+    return Container(
       key: ValueKey(layer.id),
-      color: isSelected ? StudioTheme.accentCyanSurface : StudioTheme.obsidianSurface,
+      margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: BoxDecoration(
+        color: isSelected ? StudioTheme.accentCyanSurface : StudioTheme.glassElevatedFill,
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(
+          color: isSelected ? StudioTheme.accentCyan.withValues(alpha: 0.45) : StudioTheme.glassRimSubtle,
+          width: 0.8,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
       child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
@@ -133,10 +141,10 @@ class LayersPanel extends StatelessWidget {
           dense: true,
           visualDensity: VisualDensity.compact,
           tilePadding: const EdgeInsets.symmetric(horizontal: 8),
-          childrenPadding: EdgeInsets.zero,
+          childrenPadding: const EdgeInsets.only(bottom: 6),
           leading: ReorderableDragStartListener(
             index: visualIndex,
-            child: const Icon(Icons.drag_indicator, size: 14, color: StudioTheme.textMuted),
+            child: const Icon(Icons.drag_indicator_rounded, size: 15, color: StudioTheme.textMuted),
           ),
           title: GestureDetector(
             behavior: HitTestBehavior.opaque,
@@ -147,12 +155,19 @@ class LayersPanel extends StatelessWidget {
             onDoubleTap: () => _promptRename(context, layer),
             child: Row(
               children: [
-                Icon(
-                  isGroup ? Icons.folder_outlined : Icons.layers_outlined,
-                  size: 14,
-                  color: isActive ? StudioTheme.accentCyanBright : StudioTheme.textSecondary,
+                Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: isActive ? StudioTheme.accentCyanSurface : StudioTheme.obsidianVoid,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Icon(
+                    isGroup ? Icons.folder_outlined : Icons.layers_outlined,
+                    size: 13,
+                    color: isActive ? StudioTheme.accentCyanBright : StudioTheme.textSecondary,
+                  ),
                 ),
-                const SizedBox(width: 7),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     layer.name.isNotEmpty ? layer.name : layer.typeName,
@@ -184,13 +199,13 @@ class LayersPanel extends StatelessWidget {
               ),
             ],
           ),
-          children: children.map((c) => _buildChildNodeItem(context, c, indent: 26)).toList(),
+          children: children.map((c) => _buildChildNodeItem(context, c)).toList(),
         ),
       ),
     );
   }
 
-  Widget _buildChildNodeItem(BuildContext context, Node node, {double indent = 26}) {
+  Widget _buildChildNodeItem(BuildContext context, Node node) {
     final isSelected = controller.selectedNodeIds.contains(node.id);
     final hasAnimations = controller.document.animations.containsKey(node.id);
     final icon = switch (node) {
@@ -209,72 +224,68 @@ class LayersPanel extends StatelessWidget {
       swatchColor = Color(node.fill!.value);
     }
 
-    return Material(
-      color: isSelected ? StudioTheme.accentCyanSurface : StudioTheme.obsidianSurface,
-      child: InkWell(
-        onTap: () => controller.selectNode(node.id, multi: controller.multiSelectMode),
-        onDoubleTap: () => _promptRename(context, node),
-        child: Container(
-          padding: EdgeInsets.only(left: indent, right: 8),
-          height: 32,
-          decoration: BoxDecoration(
-            border: Border(
-              left: BorderSide(
-                color: isSelected ? StudioTheme.accentCyanBright : Colors.transparent,
-                width: 2,
-              ),
-            ),
-          ),
-          child: Row(
-            children: [
-              // Clean Color Swatch Dot + Shape Icon
-              if (swatchColor != null) ...[
-                Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: swatchColor,
-                    shape: BoxShape.circle,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 2, 8, 2),
+      child: Material(
+        color: isSelected ? StudioTheme.accentCyan.withValues(alpha: 0.22) : StudioTheme.obsidianVoid,
+        borderRadius: BorderRadius.circular(8),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () => controller.selectNode(node.id, multi: controller.multiSelectMode),
+          onDoubleTap: () => _promptRename(context, node),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            height: 32,
+            child: Row(
+              children: [
+                if (swatchColor != null) ...[
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: swatchColor,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ] else ...[
+                  Icon(
+                    icon,
+                    size: 13,
+                    color: isSelected ? StudioTheme.accentCyanBright : StudioTheme.textSecondary,
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                Expanded(
+                  child: Text(
+                    node.name.isNotEmpty ? node.name : node.typeName,
+                    style: TextStyle(
+                      color: isSelected ? StudioTheme.textPrimary : StudioTheme.textSecondary,
+                      fontSize: 12,
+                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                    ),
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                const SizedBox(width: 6),
-              ] else ...[
-                Icon(
-                  icon,
-                  size: 13,
-                  color: isSelected ? StudioTheme.accentCyanBright : StudioTheme.textSecondary,
+                if (hasAnimations)
+                  const Padding(
+                    padding: EdgeInsets.only(right: 6),
+                    child: Icon(Icons.diamond, size: 9, color: StudioTheme.accentAmber),
+                  ),
+                _headerIconBtn(
+                  icon: node.visible ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                  tooltip: 'Visibility',
+                  color: node.visible ? StudioTheme.textSecondary : StudioTheme.textMuted,
+                  onTap: () => controller.toggleVisibility(node.id),
                 ),
-                const SizedBox(width: 6),
+                _headerIconBtn(
+                  icon: node.locked ? Icons.lock_outline : Icons.lock_open_outlined,
+                  tooltip: 'Lock',
+                  color: node.locked ? StudioTheme.accentAmber : StudioTheme.textMuted,
+                  onTap: () => controller.toggleLock(node.id),
+                ),
               ],
-              Expanded(
-                child: Text(
-                  node.name.isNotEmpty ? node.name : node.typeName,
-                  style: TextStyle(
-                    color: isSelected ? StudioTheme.textPrimary : StudioTheme.textSecondary,
-                    fontSize: 12,
-                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              if (hasAnimations)
-                const Padding(
-                  padding: EdgeInsets.only(right: 6),
-                  child: Icon(Icons.diamond, size: 9, color: StudioTheme.accentAmber),
-                ),
-              _headerIconBtn(
-                icon: node.visible ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-                tooltip: 'Visibility',
-                color: node.visible ? StudioTheme.textSecondary : StudioTheme.textMuted,
-                onTap: () => controller.toggleVisibility(node.id),
-              ),
-              _headerIconBtn(
-                icon: node.locked ? Icons.lock_outline : Icons.lock_open_outlined,
-                tooltip: 'Lock',
-                color: node.locked ? StudioTheme.accentAmber : StudioTheme.textMuted,
-                onTap: () => controller.toggleLock(node.id),
-              ),
-            ],
+            ),
           ),
         ),
       ),

@@ -5,6 +5,7 @@ import 'easing_picker_dialog.dart';
 import 'editor_controller.dart';
 import 'theme/studio_theme.dart';
 import 'timeline_settings_dialog.dart';
+import 'widgets/glass_pod.dart';
 
 /// Comprehensive multi-track animation timeline with synchronized vertical scrolling,
 /// full scene object tracks when unselected, keyframe dragging, frame snapping,
@@ -81,41 +82,49 @@ class _TimelineViewState extends State<TimelineView> {
     super.dispose();
   }
 
+  Document? _cachedTrackNodesDoc;
+  List<Node> _cachedTrackNodes = const [];
+
   /// Collects all non-group scene objects (prioritizing unlocked and animated nodes)
   /// so the timeline dope-sheet is always populated even when no single node is selected.
+  /// Cached in O(1) by [Document] identity so scrolling or playback never re-walks the tree.
   List<Node> _getSceneTrackNodes() {
+    final doc = controller.document;
+    if (identical(_cachedTrackNodesDoc, doc)) {
+      return _cachedTrackNodes;
+    }
     final unlockedOrAnimated = <Node>[];
     final lockedGuides = <Node>[];
-    for (final n in controller.document.walk()) {
+    for (final n in doc.walk()) {
       if (n is GroupNode) continue;
-      final isAnimated = controller.document.animations.containsKey(n.id);
+      final isAnimated = doc.animations.containsKey(n.id);
       if (!n.locked || isAnimated) {
         unlockedOrAnimated.add(n);
       } else {
         lockedGuides.add(n);
       }
     }
-    return [...unlockedOrAnimated.reversed, ...lockedGuides.reversed];
+    _cachedTrackNodesDoc = doc;
+    _cachedTrackNodes = [...unlockedOrAnimated.reversed, ...lockedGuides.reversed];
+    return _cachedTrackNodes;
   }
 
   @override
   Widget build(BuildContext context) {
+    // Listen ONLY to [controller] (document, selection, collapse state) at the root!
+    // High-frequency 120Hz [playheadNotifier] updates are isolated to the Timecode pill,
+    // Ruler painter, and Playhead line painter so 250 track rows never rebuild during playback.
     return ListenableBuilder(
-      listenable: Listenable.merge([
-        controller,
-        controller.playheadNotifier,
-      ]),
+      listenable: controller,
       builder: (context, _) {
         final isCollapsed = controller.isTimelineCollapsed;
+        final highLoadPlaying =
+            controller.isPlaying && controller.document.animations.length > 80;
 
-        return AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOutCubic,
-          height: isCollapsed ? 40.0 : 216.0,
-          decoration: const BoxDecoration(
-            color: StudioTheme.obsidianVoid,
-            border: Border(top: BorderSide(color: StudioTheme.obsidianBorder)),
-          ),
+        return GlassPod(
+          height: isCollapsed ? 44.0 : 216.0,
+          borderRadius: 16,
+          enableBlur: !highLoadPlaying,
           child: Column(
             children: [
               // 1. Playback & Transport Header Bar
@@ -123,13 +132,11 @@ class _TimelineViewState extends State<TimelineView> {
 
               // 2. Expanded Multi-Track Dope-Sheet
               if (!isCollapsed) ...[
-                const Divider(color: StudioTheme.obsidianBorder, height: 1),
                 Expanded(
                   child: Row(
                     children: [
                       // Left Column: Track Headers
                       _buildTrackHeadersColumn(),
-                      const VerticalDivider(color: StudioTheme.obsidianBorder, width: 1),
                       // Right Column: Time Ruler & Keyframe Lanes
                       Expanded(
                         child: _buildTimelineLanesColumn(),
@@ -152,144 +159,155 @@ class _TimelineViewState extends State<TimelineView> {
 
   Widget _buildControlBar(bool isCollapsed) {
     final doc = controller.document;
-    final currentTime = controller.currentTime;
-    final currentFrame = controller.currentFrame;
-    final totalFrames = controller.totalFrames;
 
     return Container(
-      height: 39,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
+      height: 44,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
       color: StudioTheme.obsidianSurface,
       child: Row(
         children: [
-          // Collapse / Expand toggle
-          IconButton(
-            icon: Icon(
-              isCollapsed ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
-              color: StudioTheme.textSecondary,
-              size: 18,
-            ),
-            tooltip: isCollapsed ? 'Expand Timeline' : 'Collapse Timeline',
-            padding: EdgeInsets.zero,
-            visualDensity: VisualDensity.compact,
-            style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-            constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-            onPressed: controller.toggleTimelineCollapsed,
-          ),
-          const SizedBox(width: 4),
-
-          // Transport Cluster
-          IconButton(
-            icon: const Icon(Icons.skip_previous, color: StudioTheme.textSecondary, size: 16),
-            tooltip: 'Rewind to 0.0s',
-            padding: EdgeInsets.zero,
-            visualDensity: VisualDensity.compact,
-            style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-            constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-            onPressed: () {
-              controller.pause();
-              controller.seek(0.0);
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.chevron_left, color: StudioTheme.textSecondary, size: 17),
-            tooltip: 'Previous Keyframe',
-            padding: EdgeInsets.zero,
-            visualDensity: VisualDensity.compact,
-            style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-            constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-            onPressed: controller.jumpToPrevKeyframe,
-          ),
-
-          const SizedBox(width: 4),
-
-          // Clean Amber Play / Pause Button
+          // Collapse / Expand Pill Toggle
           InkWell(
-            onTap: controller.togglePlay,
-            borderRadius: BorderRadius.circular(5),
+            onTap: controller.toggleTimelineCollapsed,
+            borderRadius: BorderRadius.circular(8),
             child: Container(
               width: 28,
-              height: 24,
+              height: 28,
               decoration: BoxDecoration(
-                color: StudioTheme.accentAmber,
-                borderRadius: BorderRadius.circular(5),
+                color: StudioTheme.obsidianElevated,
+                borderRadius: BorderRadius.circular(8),
               ),
               child: Icon(
-                controller.isPlaying ? Icons.pause : Icons.play_arrow,
-                color: StudioTheme.obsidianVoid,
-                size: 16,
+                isCollapsed ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+                color: StudioTheme.textSecondary,
+                size: 18,
               ),
             ),
           ),
+          const SizedBox(width: 8),
 
-          const SizedBox(width: 4),
-
-          IconButton(
-            icon: const Icon(Icons.chevron_right, color: StudioTheme.textSecondary, size: 17),
-            tooltip: 'Next Keyframe',
-            padding: EdgeInsets.zero,
-            visualDensity: VisualDensity.compact,
-            style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-            constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-            onPressed: controller.jumpToNextKeyframe,
-          ),
-          IconButton(
-            icon: Icon(
-              Icons.repeat,
-              size: 15,
-              color: controller.loopPlayback ? StudioTheme.accentCyanBright : StudioTheme.textMuted,
+          // Transport Pill Cluster
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+            decoration: BoxDecoration(
+              color: StudioTheme.obsidianVoid,
+              borderRadius: BorderRadius.circular(9),
             ),
-            tooltip: 'Loop Playback',
-            padding: EdgeInsets.zero,
-            visualDensity: VisualDensity.compact,
-            style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-            constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-            onPressed: () {
-              setState(() {
-                controller.loopPlayback = !controller.loopPlayback;
-              });
-            },
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.skip_previous_rounded, color: StudioTheme.textSecondary, size: 16),
+                  tooltip: 'Rewind to 0.0s',
+                  padding: EdgeInsets.zero,
+                  visualDensity: VisualDensity.compact,
+                  style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                  constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                  onPressed: () {
+                    controller.pause();
+                    controller.seek(0.0);
+                  },
+                ),
+                IconButton(
+                  icon: const Icon(Icons.chevron_left_rounded, color: StudioTheme.textSecondary, size: 17),
+                  tooltip: 'Previous Keyframe',
+                  padding: EdgeInsets.zero,
+                  visualDensity: VisualDensity.compact,
+                  style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                  constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                  onPressed: controller.jumpToPrevKeyframe,
+                ),
+                const SizedBox(width: 2),
+                // Coral-Rose Play / Pause Button
+                InkWell(
+                  onTap: controller.togglePlay,
+                  borderRadius: BorderRadius.circular(7),
+                  child: Container(
+                    width: 30,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      color: StudioTheme.accentAmber,
+                      borderRadius: BorderRadius.circular(7),
+                    ),
+                    child: Icon(
+                      controller.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                      color: StudioTheme.obsidianVoid,
+                      size: 16,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 2),
+                IconButton(
+                  icon: const Icon(Icons.chevron_right_rounded, color: StudioTheme.textSecondary, size: 17),
+                  tooltip: 'Next Keyframe',
+                  padding: EdgeInsets.zero,
+                  visualDensity: VisualDensity.compact,
+                  style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                  constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                  onPressed: controller.jumpToNextKeyframe,
+                ),
+                IconButton(
+                  icon: Icon(
+                    Icons.repeat_rounded,
+                    size: 15,
+                    color: controller.loopPlayback ? StudioTheme.accentCyanBright : StudioTheme.textMuted,
+                  ),
+                  tooltip: 'Loop Playback',
+                  padding: EdgeInsets.zero,
+                  visualDensity: VisualDensity.compact,
+                  style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                  constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                  onPressed: () {
+                    setState(() {
+                      controller.loopPlayback = !controller.loopPlayback;
+                    });
+                  },
+                ),
+              ],
+            ),
           ),
 
           const SizedBox(width: 10),
 
-          // Clean Timecode & Frame Readout
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: StudioTheme.obsidianVoid,
-              borderRadius: BorderRadius.circular(5),
-              border: Border.all(color: StudioTheme.obsidianBorder),
-            ),
-            child: Text(
-              '${currentTime.toStringAsFixed(2)}s  •  F$currentFrame / $totalFrames',
-              style: const TextStyle(
-                color: StudioTheme.textPrimary,
-                fontFamily: 'monospace',
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+          // Isolated 120Hz Timecode & Frame Readout Pill
+          ValueListenableBuilder<double>(
+            valueListenable: controller.playheadNotifier,
+            builder: (context, _, _) {
+              final currentTime = controller.currentTime;
+              final currentFrame = controller.currentFrame;
+              final totalFrames = controller.totalFrames;
+              return Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: StudioTheme.obsidianElevated,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  '${currentTime.toStringAsFixed(2)}s  •  F$currentFrame / $totalFrames',
+                  style: const TextStyle(
+                    color: StudioTheme.textPrimary,
+                    fontFamily: 'monospace',
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              );
+            },
           ),
 
           const Spacer(),
 
-          // Rive-Style Explicit `● Auto-Key` Recording Badge
+          // Rive-Style Explicit `● Auto-Key` Recording Badge (Borderless Tonal Pill)
           InkWell(
             onTap: controller.toggleAutoKey,
-            borderRadius: BorderRadius.circular(5),
+            borderRadius: BorderRadius.circular(6),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
                 color: controller.autoKeyEnabled
                     ? StudioTheme.accentAmberSurface
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(5),
-                border: Border.all(
-                  color: controller.autoKeyEnabled
-                      ? StudioTheme.accentAmber
-                      : StudioTheme.obsidianBorder,
-                ),
+                    : StudioTheme.obsidianElevated,
+                borderRadius: BorderRadius.circular(6),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -304,7 +322,7 @@ class _TimelineViewState extends State<TimelineView> {
                       shape: BoxShape.circle,
                     ),
                   ),
-                  const SizedBox(width: 5),
+                  const SizedBox(width: 6),
                   Text(
                     'Auto-Key',
                     style: TextStyle(
@@ -321,17 +339,16 @@ class _TimelineViewState extends State<TimelineView> {
           ),
           const SizedBox(width: 6),
 
-          // Key Pose Action
+          // Key Pose Action (Borderless Tonal Pill)
           if (controller.selectedNodeIds.isNotEmpty) ...[
             InkWell(
               onTap: () => controller.keyCurrentPoseForSelected(),
-              borderRadius: BorderRadius.circular(5),
+              borderRadius: BorderRadius.circular(6),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
                   color: StudioTheme.obsidianElevated,
-                  borderRadius: BorderRadius.circular(5),
-                  border: Border.all(color: StudioTheme.obsidianBorderBright),
+                  borderRadius: BorderRadius.circular(6),
                 ),
                 child: const Row(
                   mainAxisSize: MainAxisSize.min,
@@ -353,22 +370,17 @@ class _TimelineViewState extends State<TimelineView> {
             const SizedBox(width: 6),
           ],
 
-          // Onion Skin Toggle Pill
+          // Onion Skin Toggle Pill (Borderless Tonal Pill)
           InkWell(
             onTap: controller.toggleOnionSkin,
-            borderRadius: BorderRadius.circular(5),
+            borderRadius: BorderRadius.circular(6),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
               decoration: BoxDecoration(
                 color: controller.onionSkinEnabled
                     ? StudioTheme.accentCyanSurface
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(5),
-                border: Border.all(
-                  color: controller.onionSkinEnabled
-                      ? StudioTheme.accentCyan
-                      : StudioTheme.obsidianBorder,
-                ),
+                    : StudioTheme.obsidianElevated,
+                borderRadius: BorderRadius.circular(6),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -489,22 +501,32 @@ class _TimelineViewState extends State<TimelineView> {
           ),
           const Divider(color: StudioTheme.obsidianBorder, height: 1),
 
-          // Synchronized Scrollable Track Headers List
+          // Synchronized Virtualized Track Headers List (`ListView.builder` with fixed `itemExtent`)
           Expanded(
-            child: ListView(
-              controller: _leftVerticalScroll,
-              padding: EdgeInsets.zero,
-              children: [
-                if (selectedNode != null) ...[
-                  _buildSummaryTrackHeader(selectedNode),
-                  for (final prop in animProps)
-                    _buildPropertyTrackHeader(selectedNode, prop),
-                ] else ...[
-                  for (final node in sceneNodes)
-                    _buildSceneObjectTrackHeader(node),
-                ],
-              ],
-            ),
+            child: selectedNode != null
+                ? ListView.builder(
+                    controller: _leftVerticalScroll,
+                    padding: EdgeInsets.zero,
+                    itemExtent: _rowHeight,
+                    itemCount: 1 + animProps.length,
+                    itemBuilder: (context, index) {
+                      if (index == 0) {
+                        return _buildSummaryTrackHeader(selectedNode);
+                      }
+                      return ValueListenableBuilder<double>(
+                        valueListenable: controller.playheadNotifier,
+                        builder: (context, _, _) =>
+                            _buildPropertyTrackHeader(selectedNode, animProps[index - 1]),
+                      );
+                    },
+                  )
+                : ListView.builder(
+                    controller: _leftVerticalScroll,
+                    padding: EdgeInsets.zero,
+                    itemExtent: _rowHeight,
+                    itemCount: sceneNodes.length,
+                    itemBuilder: (context, index) => _buildSceneObjectTrackHeader(sceneNodes[index]),
+                  ),
           ),
         ],
       ),
@@ -723,54 +745,79 @@ class _TimelineViewState extends State<TimelineView> {
                   child: SizedBox(
                     height: 24,
                     width: timelineWidth,
-                    child: CustomPaint(
-                      painter: _TimelineRulerPainter(
-                        duration: duration,
-                        fps: doc.fps,
-                        currentTime: controller.currentTime,
-                      ),
+                    child: ValueListenableBuilder<double>(
+                      valueListenable: controller.playheadNotifier,
+                      builder: (context, currentTime, _) {
+                        return CustomPaint(
+                          painter: _TimelineRulerPainter(
+                            duration: duration,
+                            fps: doc.fps,
+                            currentTime: currentTime,
+                          ),
+                        );
+                      },
                     ),
                   ),
                 ),
                 const Divider(color: StudioTheme.obsidianBorder, height: 1),
 
-                // Synchronized Scrollable Keyframe Lanes
+                // Synchronized Virtualized Keyframe Lanes (`ListView.builder` with fixed `itemExtent`)
                 Expanded(
                   child: Stack(
                     children: [
-                      ListView(
-                        controller: _rightVerticalScroll,
-                        padding: EdgeInsets.zero,
-                        children: [
-                          if (selectedNode != null) ...[
-                            _buildSummaryLane(timelineWidth, duration, {selectedNode.id}),
-                            for (final prop in animProps)
-                              _buildPropertyLane(selectedNode, prop, timelineWidth, duration),
-                          ] else ...[
-                            for (final node in sceneNodes)
-                              GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTapDown: (details) {
-                                  if (!node.locked) {
-                                    controller.selectOnly(node.id);
-                                  }
-                                  final ratio = (details.localPosition.dx / timelineWidth).clamp(0.0, 1.0);
-                                  controller.seek(ratio * duration);
-                                },
-                                child: _buildSummaryLane(timelineWidth, duration, {node.id}),
-                              ),
-                          ],
-                        ],
-                      ),
+                      selectedNode != null
+                          ? ListView.builder(
+                              controller: _rightVerticalScroll,
+                              padding: EdgeInsets.zero,
+                              itemExtent: _rowHeight,
+                              itemCount: 1 + animProps.length,
+                              itemBuilder: (context, index) {
+                                if (index == 0) {
+                                  return _buildSummaryLane(timelineWidth, duration, selectedNode.id);
+                                }
+                                return _buildPropertyLane(
+                                  selectedNode,
+                                  animProps[index - 1],
+                                  timelineWidth,
+                                  duration,
+                                );
+                              },
+                            )
+                          : ListView.builder(
+                              controller: _rightVerticalScroll,
+                              padding: EdgeInsets.zero,
+                              itemExtent: _rowHeight,
+                              itemCount: sceneNodes.length,
+                              itemBuilder: (context, index) {
+                                final node = sceneNodes[index];
+                                return GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTapDown: (details) {
+                                    if (!node.locked) {
+                                      controller.selectOnly(node.id);
+                                    }
+                                    final ratio =
+                                        (details.localPosition.dx / timelineWidth).clamp(0.0, 1.0);
+                                    controller.seek(ratio * duration);
+                                  },
+                                  child: _buildSummaryLane(timelineWidth, duration, node.id),
+                                );
+                              },
+                            ),
 
                       // Overlay Vertical Playhead Line spanning all lanes
                       Positioned.fill(
                         child: IgnorePointer(
-                          child: CustomPaint(
-                            painter: _PlayheadLinePainter(
-                              currentTime: controller.currentTime,
-                              duration: duration,
-                            ),
+                          child: ValueListenableBuilder<double>(
+                            valueListenable: controller.playheadNotifier,
+                            builder: (context, currentTime, _) {
+                              return CustomPaint(
+                                painter: _PlayheadLinePainter(
+                                  currentTime: currentTime,
+                                  duration: duration,
+                                ),
+                              );
+                            },
                           ),
                         ),
                       ),
@@ -785,7 +832,7 @@ class _TimelineViewState extends State<TimelineView> {
     );
   }
 
-  Widget _buildSummaryLane(double width, double duration, Set<String> nodeIds) {
+  Widget _buildSummaryLane(double width, double duration, String nodeId) {
     return Container(
       height: _rowHeight,
       decoration: const BoxDecoration(
@@ -796,7 +843,7 @@ class _TimelineViewState extends State<TimelineView> {
         size: Size(width, _rowHeight),
         painter: _SummaryKeyframePainter(
           document: controller.document,
-          selectedNodeIds: nodeIds,
+          nodeId: nodeId,
           duration: duration,
         ),
       ),
@@ -1211,26 +1258,24 @@ class _PlayheadLinePainter extends CustomPainter {
 class _SummaryKeyframePainter extends CustomPainter {
   const _SummaryKeyframePainter({
     required this.document,
-    required this.selectedNodeIds,
+    required this.nodeId,
     required this.duration,
   });
 
   final Document document;
-  final Set<String> selectedNodeIds;
+  final String nodeId;
   final double duration;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (duration <= 0) return;
 
+    final anim = document.animations[nodeId];
+    if (anim == null) return;
     final keyframeTimes = <double>{};
-    for (final id in selectedNodeIds) {
-      final anim = document.animations[id];
-      if (anim == null) continue;
-      for (final t in anim.tracks.values) {
-        for (final k in t.keyframes) {
-          keyframeTimes.add(k.time);
-        }
+    for (final t in anim.tracks.values) {
+      for (final k in t.keyframes) {
+        keyframeTimes.add(k.time);
       }
     }
 
@@ -1275,7 +1320,7 @@ class _SummaryKeyframePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _SummaryKeyframePainter old) =>
-      old.document != document || old.selectedNodeIds != selectedNodeIds || old.duration != duration;
+      old.document != document || old.nodeId != nodeId || old.duration != duration;
 }
 
 /// Paints an individual keyframe diamond marker with selection and easing indicators.

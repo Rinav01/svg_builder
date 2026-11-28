@@ -10,6 +10,7 @@ import '../render/stroke_renderer.dart';
 import 'editor_controller.dart';
 import 'theme/studio_theme.dart';
 import 'transform_handles.dart';
+import 'widgets/glass_pod.dart';
 
 /// Interactive drawing surface supporting Stylus (pressure, tilt), touch pan/zoom,
 /// screen-space selection handles, marquee rubber-band selection, smart alignment guides,
@@ -18,9 +19,11 @@ class CanvasView extends StatefulWidget {
   const CanvasView({
     super.key,
     required this.controller,
+    this.overlayPadding = const EdgeInsets.all(14),
   });
 
   final EditorController controller;
+  final EdgeInsets overlayPadding;
 
   @override
   State<CanvasView> createState() => _CanvasViewState();
@@ -42,18 +45,19 @@ class _CanvasViewState extends State<CanvasView> {
   void _fitToScreen() {
     final renderBox = context.findRenderObject() as RenderBox?;
     if (renderBox == null) return;
-    final viewW = renderBox.size.width;
-    final viewH = renderBox.size.height;
+    final pad = widget.overlayPadding;
+    final availW = math.max(120.0, renderBox.size.width - pad.left - pad.right);
+    final availH = math.max(120.0, renderBox.size.height - pad.top - pad.bottom);
     final docW = widget.controller.document.width;
     final docH = widget.controller.document.height;
-    if (docW <= 0 || docH <= 0 || viewW <= 0 || viewH <= 0) return;
+    if (docW <= 0 || docH <= 0) return;
 
-    final scaleX = (viewW - 96) / docW;
-    final scaleY = (viewH - 96) / docH;
+    final scaleX = (availW - 64) / docW;
+    final scaleY = (availH - 64) / docH;
     final fitScale = math.min(scaleX, scaleY).clamp(0.05, 10.0);
 
-    final offsetX = (viewW - docW * fitScale) / 2.0;
-    final offsetY = (viewH - docH * fitScale) / 2.0;
+    final offsetX = pad.left + (availW - docW * fitScale) / 2.0;
+    final offsetY = pad.top + (availH - docH * fitScale) / 2.0;
 
     setState(() {
       _viewportScale = fitScale;
@@ -635,44 +639,46 @@ class _CanvasViewState extends State<CanvasView> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: Listenable.merge([
-        widget.controller,
-        widget.controller.playheadNotifier,
-        widget.controller.canvasRepaintNotifier,
-      ]),
-      builder: (context, _) {
-        final renderedDoc = widget.controller.renderedDocument;
-        final onion = widget.controller.onionSkinFrames;
+    final highFreqListenable = Listenable.merge([
+      widget.controller.playheadNotifier,
+      widget.controller.canvasRepaintNotifier,
+    ]);
 
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            return Listener(
-              onPointerDown: _onPointerDown,
-              onPointerMove: _onPointerMove,
-              onPointerUp: _onPointerUp,
-              onPointerCancel: _onPointerCancel,
-              onPointerHover: _onPointerHover,
-              behavior: HitTestBehavior.opaque,
-              child: Container(
-                color: StudioTheme.obsidianVoid,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    // 1. Zoomed & Panned Document Scene Graph + Live Freehand Stroke (Isolated RepaintBoundary)
-                    RepaintBoundary(
-                      child: Transform(
-                        transform: Matrix4.identity()
-                          ..translateByDouble(_viewportOffset.dx, _viewportOffset.dy, 0.0, 1.0)
-                          ..scaleByDouble(_viewportScale, _viewportScale, 1.0, 1.0),
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            CustomPaint(
+    return ListenableBuilder(
+      listenable: widget.controller,
+      builder: (context, _) {
+        return Listener(
+          onPointerDown: _onPointerDown,
+          onPointerMove: _onPointerMove,
+          onPointerUp: _onPointerUp,
+          onPointerCancel: _onPointerCancel,
+          onPointerHover: _onPointerHover,
+          behavior: HitTestBehavior.opaque,
+          child: Container(
+            color: StudioTheme.obsidianVoid,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                // 1. Zoomed & Panned Document Scene Graph + Live Freehand Stroke (Isolated RepaintBoundary)
+                RepaintBoundary(
+                  child: Transform(
+                    transform: Matrix4.identity()
+                      ..translateByDouble(_viewportOffset.dx, _viewportOffset.dy, 0.0, 1.0)
+                      ..scaleByDouble(_viewportScale, _viewportScale, 1.0, 1.0),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        ListenableBuilder(
+                          listenable: highFreqListenable,
+                          builder: (context, _) {
+                            final renderedDoc = widget.controller.renderedDocument;
+                            final onion = widget.controller.onionSkinFrames;
+                            return CustomPaint(
                               painter: DocumentPainter(
                                 document: renderedDoc,
                                 selectedNodeIds: widget.controller.selectedNodeIds,
-                                isNodeEditMode: widget.controller.currentTool == EditorTool.nodeEdit,
+                                isNodeEditMode:
+                                    widget.controller.currentTool == EditorTool.nodeEdit,
                                 peerPresences: widget.controller.peerPresences,
                                 clipToArtboard: widget.controller.clipToArtboard,
                                 showArtboardFrame: true,
@@ -682,34 +688,40 @@ class _CanvasViewState extends State<CanvasView> {
                                 onionPrevDocument: onion.prev,
                                 onionNextDocument: onion.next,
                               ),
-                            ),
-                            ValueListenableBuilder<List<StrokeSample>>(
-                              valueListenable: widget.controller.activeStrokeNotifier,
-                              builder: (context, strokeSamples, _) {
-                                if (strokeSamples.isEmpty) return const SizedBox.shrink();
-                                return RepaintBoundary(
-                                  child: CustomPaint(
-                                    painter: ActiveStrokePainter(
-                                      samples: strokeSamples,
-                                      strokeColor: Color(widget.controller.primaryColor.value),
-                                      size: widget.controller.brushSize,
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                          ],
+                            );
+                          },
                         ),
-                      ),
+                        ValueListenableBuilder<List<StrokeSample>>(
+                          valueListenable: widget.controller.activeStrokeNotifier,
+                          builder: (context, strokeSamples, _) {
+                            if (strokeSamples.isEmpty) return const SizedBox.shrink();
+                            return RepaintBoundary(
+                              child: CustomPaint(
+                                painter: ActiveStrokePainter(
+                                  samples: strokeSamples,
+                                  strokeColor: Color(widget.controller.primaryColor.value),
+                                  size: widget.controller.brushSize,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
                     ),
+                  ),
+                ),
 
-                    // 2. Screen-Space Selection Handles, On-Canvas Motion Trajectory Paths & Smart Guides
-                    RepaintBoundary(
-                      child: CustomPaint(
+                // 2. Screen-Space Selection Handles, On-Canvas Motion Trajectory Paths & Smart Guides
+                RepaintBoundary(
+                  child: ListenableBuilder(
+                    listenable: highFreqListenable,
+                    builder: (context, _) {
+                      return CustomPaint(
                         painter: SelectionOverlayPainter(
-                          document: renderedDoc,
+                          document: widget.controller.renderedDocument,
                           baseDocument: widget.controller.document,
-                          showMotionPaths: widget.controller.workspaceMode == WorkspaceMode.animate,
+                          showMotionPaths:
+                              widget.controller.workspaceMode == WorkspaceMode.animate,
                           selectedNodeIds: widget.controller.selectedNodeIds,
                           isNodeEditMode: widget.controller.currentTool == EditorTool.nodeEdit,
                           viewportOffset: _viewportOffset,
@@ -717,68 +729,75 @@ class _CanvasViewState extends State<CanvasView> {
                           smartGuides: widget.controller.activeSmartGuides,
                           marqueeBounds: widget.controller.marqueeBounds,
                         ),
-                      ),
-                    ),
-
-                    // 2b. Infinite Design Precision Pen Stabilizer Pill (when Pen tool is active)
-                    if (widget.controller.currentTool == EditorTool.pen)
-                      Positioned(
-                        left: 14,
-                        top: 12,
-                        child: _buildPenStabilizerPill(),
-                      ),
-
-                    // 2c. Live 120Hz FPS & Frame-Time Performance Telemetry HUD
-                    if (widget.controller.showPerformanceHud)
-                      Positioned(
-                        right: 14,
-                        top: 12,
-                        child: _LivePerformanceHudOverlay(controller: widget.controller),
-                      ),
-
-                    // 3. Shape Drag Preview Overlay
-                    if (widget.controller.shapeDragStart != null &&
-                        widget.controller.shapeDragCurrent != null)
-                      CustomPaint(
-                        painter: _ShapePreviewPainter(
-                          start: widget.controller.shapeDragStart!,
-                          current: widget.controller.shapeDragCurrent!,
-                          tool: widget.controller.currentTool,
-                          color: Color(widget.controller.primaryColor.value),
-                          viewportOffset: _viewportOffset,
-                          viewportScale: _viewportScale,
-                        ),
-                      ),
-
-                    // 4. Stylus Hover Cursor Preview Ring
-                    if (_hoverPosition != null)
-                      CustomPaint(
-                        painter: _StylusHoverCursorPainter(
-                          position: _hoverPosition!,
-                          radius: (widget.controller.brushSize * _viewportScale) / 2.0,
-                          color: Color(widget.controller.primaryColor.value),
-                        ),
-                      ),
-
-                    // 5. Docked Bottom-Center Contextual Selection Action Pill (`1 SEL | + Key Pose | Dup | ...`)
-                    if (widget.controller.selectedNodeIds.isNotEmpty && !_isTransformingNode)
-                      Positioned(
-                        left: 14,
-                        bottom: 12,
-                        child: _buildFloatingContextualBar(),
-                      ),
-
-                    // 6. Floating Zoom, Fit & 1:1 Viewport HUD Pill (Bottom-Right, matches Reference Image 2)
-                    Positioned(
-                      right: 14,
-                      bottom: 12,
-                      child: _buildBottomRightHudPill(),
-                    ),
-                  ],
+                      );
+                    },
+                  ),
                 ),
-              ),
-            );
-          },
+
+                // 2b. Infinite Design Precision Pen Stabilizer Pill (when Pen tool is active)
+                if (widget.controller.currentTool == EditorTool.pen)
+                  Positioned(
+                    left: widget.overlayPadding.left,
+                    top: widget.overlayPadding.top,
+                    child: _buildPenStabilizerPill(),
+                  ),
+
+                // 2c. Live 120Hz FPS & Frame-Time Performance Telemetry HUD
+                if (widget.controller.showPerformanceHud)
+                  Positioned(
+                    right: widget.overlayPadding.right,
+                    top: widget.overlayPadding.top,
+                    child: _LivePerformanceHudOverlay(controller: widget.controller),
+                  ),
+
+                // 3. Shape Drag Preview Overlay
+                ListenableBuilder(
+                  listenable: widget.controller.canvasRepaintNotifier,
+                  builder: (context, _) {
+                    if (widget.controller.shapeDragStart == null ||
+                        widget.controller.shapeDragCurrent == null) {
+                      return const SizedBox.shrink();
+                    }
+                    return CustomPaint(
+                      painter: _ShapePreviewPainter(
+                        start: widget.controller.shapeDragStart!,
+                        current: widget.controller.shapeDragCurrent!,
+                        tool: widget.controller.currentTool,
+                        color: Color(widget.controller.primaryColor.value),
+                        viewportOffset: _viewportOffset,
+                        viewportScale: _viewportScale,
+                      ),
+                    );
+                  },
+                ),
+
+                // 4. Stylus Hover Cursor Preview Ring
+                if (_hoverPosition != null)
+                  CustomPaint(
+                    painter: _StylusHoverCursorPainter(
+                      position: _hoverPosition!,
+                      radius: (widget.controller.brushSize * _viewportScale) / 2.0,
+                      color: Color(widget.controller.primaryColor.value),
+                    ),
+                  ),
+
+                // 5. Floating Contextual Selection Action Pill (`Key Pose | To Path | Dup | ...`)
+                if (widget.controller.selectedNodeIds.isNotEmpty && !_isTransformingNode)
+                  Positioned(
+                    left: widget.overlayPadding.left,
+                    bottom: widget.overlayPadding.bottom,
+                    child: _buildFloatingContextualBar(),
+                  ),
+
+                // 6. Floating Zoom, Fit & 1:1 Viewport HUD Pill
+                Positioned(
+                  right: widget.overlayPadding.right,
+                  bottom: widget.overlayPadding.bottom,
+                  child: _buildBottomRightHudPill(),
+                ),
+              ],
+            ),
+          ),
         );
       },
     );
@@ -788,17 +807,11 @@ class _CanvasViewState extends State<CanvasView> {
     final sizePx = widget.controller.brushSize.round();
     final smoothPct = (widget.controller.penStreamline * 100).round();
 
-    return Container(
-      height: 34,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      decoration: BoxDecoration(
-        color: StudioTheme.obsidianSurface,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: StudioTheme.obsidianBorderBright),
-        boxShadow: const [
-          BoxShadow(color: Colors.black45, blurRadius: 8, offset: Offset(0, 2)),
-        ],
-      ),
+    return GlassPod(
+      height: 36,
+      borderRadius: 11,
+      enableBlur: _activeDrawingPointer == null,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -877,17 +890,10 @@ class _CanvasViewState extends State<CanvasView> {
       (id) => widget.controller.document.findById(id) is PathNode,
     );
 
-    return Container(
-      height: 36,
-      padding: const EdgeInsets.symmetric(horizontal: 6),
-      decoration: BoxDecoration(
-        color: StudioTheme.obsidianSurface,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: StudioTheme.obsidianBorderBright),
-        boxShadow: const [
-          BoxShadow(color: Colors.black45, blurRadius: 8, offset: Offset(0, 3)),
-        ],
-      ),
+    return GlassPod(
+      height: 38,
+      borderRadius: 11,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1037,17 +1043,11 @@ class _CanvasViewState extends State<CanvasView> {
   }
 
   Widget _buildBottomRightHudPill() {
-    return Container(
-      height: 36,
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: StudioTheme.obsidianSurface,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: StudioTheme.obsidianBorderBright),
-        boxShadow: const [
-          BoxShadow(color: Colors.black45, blurRadius: 6, offset: Offset(0, 2)),
-        ],
-      ),
+    return GlassPod(
+      height: 38,
+      borderRadius: 11,
+      enableBlur: !widget.controller.isPlaying,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1301,6 +1301,9 @@ class _LivePerformanceHudOverlayState extends State<_LivePerformanceHudOverlay> 
   double _uiBuildMs = 0.4;
   double _gpuRasterMs = 0.8;
   DateTime? _lastFrameTimestamp;
+  Document? _cachedDoc;
+  int _cachedNodeCount = 0;
+  int _cachedTrackCount = 0;
 
   @override
   void initState() {
@@ -1345,29 +1348,28 @@ class _LivePerformanceHudOverlayState extends State<_LivePerformanceHudOverlay> 
 
   @override
   Widget build(BuildContext context) {
-    var nodeCount = 0;
-    for (final n in widget.controller.document.walk()) {
-      if (n is! GroupNode) nodeCount++;
+    final doc = widget.controller.document;
+    if (!identical(_cachedDoc, doc)) {
+      _cachedDoc = doc;
+      var count = 0;
+      for (final n in doc.walk()) {
+        if (n is! GroupNode) count++;
+      }
+      _cachedNodeCount = count;
+      _cachedTrackCount = doc.animations.values.fold<int>(
+        0,
+        (sum, anim) => sum + anim.tracks.length,
+      );
     }
-    final trackCount = widget.controller.document.animations.values.fold<int>(
-      0,
-      (sum, anim) => sum + anim.tracks.length,
-    );
+    final nodeCount = _cachedNodeCount;
+    final trackCount = _cachedTrackCount;
     final evalMs = widget.controller.lastEvalMicroseconds / 1000.0;
     final within120HzBudget = (_uiBuildMs + _gpuRasterMs) <= 8.33;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      decoration: BoxDecoration(
-        color: StudioTheme.obsidianSurface.withValues(alpha: 0.94),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: within120HzBudget ? StudioTheme.accentCyan : StudioTheme.accentAmber,
-        ),
-        boxShadow: const [
-          BoxShadow(color: Colors.black45, blurRadius: 8, offset: Offset(0, 2)),
-        ],
-      ),
+    return GlassPod(
+      borderRadius: 11,
+      enableBlur: false,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,

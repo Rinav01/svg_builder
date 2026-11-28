@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/studio_theme.dart';
+import '../widgets/glass_pod.dart';
 import 'interactive_tutorial_controller.dart';
 
 /// Compact, restrained Studio Coach Pill docked at the top-center of the canvas.
@@ -25,33 +26,25 @@ class InteractiveTutorialOverlay extends StatelessWidget {
         final currentIdx = tutorialController.currentStepIndex;
 
         return Positioned(
-          top: 12,
-          left: 16,
-          right: 16,
+          top: 68,
+          left: 80,
+          right: 80,
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(
-                  color: StudioTheme.obsidianSurface,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: StudioTheme.obsidianBorderBright),
-                  boxShadow: const [
-                    BoxShadow(color: Colors.black54, blurRadius: 12, offset: Offset(0, 4)),
-                  ],
-                ),
+              child: GlassPod(
+                borderRadius: 14,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                tintColor: isDone ? StudioTheme.glassIndigoTint : StudioTheme.glassCoralTint,
                 child: Row(
                   children: [
                     // Step Counter Pill
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                       decoration: BoxDecoration(
                         color: isDone ? StudioTheme.accentCyanSurface : StudioTheme.accentAmberSurface,
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(
-                          color: isDone ? StudioTheme.accentCyan : StudioTheme.accentAmber,
-                        ),
+                        borderRadius: BorderRadius.circular(7),
+                        border: Border.all(color: StudioTheme.glassRimSubtle),
                       ),
                       child: Text(
                         isDone ? 'Done' : '${currentIdx + 1} / $totalSteps',

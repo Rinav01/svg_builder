@@ -82,7 +82,7 @@ class SampleProjectsCatalog {
       ry: 210,
       style: ShapeStyle(
         fill: null,
-        stroke: RgbaColor(0xFF1E293B),
+        stroke: RgbaColor(0xFF20232A),
         strokeWidth: 1.5,
       ),
     );
@@ -97,14 +97,14 @@ class SampleProjectsCatalog {
       transform: Transform2D(originX: cx, originY: cy, rotation: -22),
       style: ShapeStyle(
         fill: null,
-        stroke: RgbaColor(0xFF06B6D4),
+        stroke: RgbaColor(0xFF6366F1),
         strokeWidth: 2.5,
       ),
     );
 
     const tiltedOrbitB = EllipseNode(
       id: 'intro_tilted_orbit_b',
-      name: 'Secondary Amber Orbit',
+      name: 'Secondary Coral Orbit',
       cx: cx,
       cy: cy,
       rx: 175,
@@ -112,14 +112,14 @@ class SampleProjectsCatalog {
       transform: Transform2D(originX: cx, originY: cy, rotation: 38),
       style: ShapeStyle(
         fill: null,
-        stroke: RgbaColor(0xFF78350F),
+        stroke: RgbaColor(0xFF881337),
         strokeWidth: 1.75,
       ),
     );
 
     const cyanOrbit = EllipseNode(
       id: 'intro_cyan_orbit',
-      name: 'Cyan Bezier Ring',
+      name: 'Indigo Bezier Ring',
       cx: cx,
       cy: cy,
       rx: 148,
@@ -127,23 +127,15 @@ class SampleProjectsCatalog {
       transform: Transform2D(originX: cx, originY: cy),
       style: ShapeStyle(
         fill: null,
-        stroke: RgbaColor(0xFF22D3EE),
+        stroke: RgbaColor(0xFF818CF8),
         strokeWidth: 3.0,
       ),
     );
 
-    // 2. 3D Isometric Vector Cube Faces (Top Amber Face, Left Cyan-Slate Face, Right Obsidian Face)
-    // Isometric vertices centered around (cx, cy):
-    // Center vertex: (cx, cy)
-    // Top apex: (cx, cy - 104)
-    // Top-Right: (cx + 90, cy - 52)
-    // Bottom-Right: (cx + 90, cy + 52)
-    // Bottom apex: (cx, cy + 104)
-    // Bottom-Left: (cx - 90, cy + 52)
-    // Top-Left: (cx - 90, cy - 52)
+    // 2. 3D Isometric Vector Cube Faces (Top Coral-Rose Face, Left Indigo Face, Right Carbon Face)
     final cubeTopFace = PathNode(
       id: 'intro_amber_nib',
-      name: 'Cube Top Amber Face',
+      name: 'Cube Top Coral Face',
       transform: const Transform2D(originX: cx, originY: cy),
       path: PathData.polyline(
         const [
@@ -155,8 +147,8 @@ class SampleProjectsCatalog {
         closed: true,
       ),
       style: const ShapeStyle(
-        fill: RgbaColor(0xFF291F0E),
-        stroke: RgbaColor(0xFFF59E0B),
+        fill: RgbaColor(0xFF2D1620),
+        stroke: RgbaColor(0xFFF43F5E),
         strokeWidth: 3.0,
         strokeJoin: StrokeJoin.round,
       ),
@@ -164,7 +156,7 @@ class SampleProjectsCatalog {
 
     final cubeLeftFace = PathNode(
       id: 'intro_cube_left',
-      name: 'Cube Left Cyan Face',
+      name: 'Cube Left Indigo Face',
       transform: const Transform2D(originX: cx, originY: cy),
       path: PathData.polyline(
         const [
@@ -176,8 +168,8 @@ class SampleProjectsCatalog {
         closed: true,
       ),
       style: const ShapeStyle(
-        fill: RgbaColor(0xFF11262E),
-        stroke: RgbaColor(0xFF22D3EE),
+        fill: RgbaColor(0xFF1E1F36),
+        stroke: RgbaColor(0xFF818CF8),
         strokeWidth: 2.5,
         strokeJoin: StrokeJoin.round,
       ),
@@ -185,7 +177,7 @@ class SampleProjectsCatalog {
 
     final cubeRightFace = PathNode(
       id: 'intro_cube_right',
-      name: 'Cube Right Obsidian Face',
+      name: 'Cube Right Carbon Face',
       transform: const Transform2D(originX: cx, originY: cy),
       path: PathData.polyline(
         const [
@@ -197,8 +189,8 @@ class SampleProjectsCatalog {
         closed: true,
       ),
       style: const ShapeStyle(
-        fill: RgbaColor(0xFF13171D),
-        stroke: RgbaColor(0xFF06B6D4),
+        fill: RgbaColor(0xFF121317),
+        stroke: RgbaColor(0xFF6366F1),
         strokeWidth: 2.5,
         strokeJoin: StrokeJoin.round,
       ),
@@ -214,7 +206,7 @@ class SampleProjectsCatalog {
       ry: 6,
       style: ShapeStyle(
         fill: RgbaColor(0xFFFFFFFF),
-        stroke: RgbaColor(0xFFF59E0B),
+        stroke: RgbaColor(0xFFF43F5E),
         strokeWidth: 2.5,
       ),
     );
@@ -227,7 +219,7 @@ class SampleProjectsCatalog {
       y: cy - 105.5,
       width: 280,
       height: 2,
-      style: ShapeStyle(fill: RgbaColor(0xFF22D3EE)),
+      style: ShapeStyle(fill: RgbaColor(0xFF818CF8)),
     );
 
     const leftHandle = EllipseNode(
@@ -238,8 +230,8 @@ class SampleProjectsCatalog {
       rx: 7,
       ry: 7,
       style: ShapeStyle(
-        fill: RgbaColor(0xFF0D1014),
-        stroke: RgbaColor(0xFF22D3EE),
+        fill: RgbaColor(0xFF0B0C0E),
+        stroke: RgbaColor(0xFF818CF8),
         strokeWidth: 2.5,
       ),
     );
@@ -252,8 +244,8 @@ class SampleProjectsCatalog {
       rx: 7,
       ry: 7,
       style: ShapeStyle(
-        fill: RgbaColor(0xFF0D1014),
-        stroke: RgbaColor(0xFFF59E0B),
+        fill: RgbaColor(0xFF0B0C0E),
+        stroke: RgbaColor(0xFFF43F5E),
         strokeWidth: 2.5,
       ),
     );
@@ -269,7 +261,7 @@ class SampleProjectsCatalog {
       cornerRadius: 3,
       transform: Transform2D(originX: cx - 198, originY: cy, rotation: 45),
       style: ShapeStyle(
-        fill: RgbaColor(0xFF06B6D4),
+        fill: RgbaColor(0xFF6366F1),
         stroke: RgbaColor(0xFFFFFFFF),
         strokeWidth: 1.5,
       ),
@@ -285,7 +277,7 @@ class SampleProjectsCatalog {
       cornerRadius: 3,
       transform: Transform2D(originX: cx + 198, originY: cy, rotation: 45),
       style: ShapeStyle(
-        fill: RgbaColor(0xFFF59E0B),
+        fill: RgbaColor(0xFFF43F5E),
         stroke: RgbaColor(0xFFFFFFFF),
         strokeWidth: 1.5,
       ),
@@ -449,7 +441,7 @@ class SampleProjectsCatalog {
     return Document(
       width: w,
       height: h,
-      background: const RgbaColor(0xFF0D1014),
+      background: const RgbaColor(0xFF0B0C0E),
       root: root,
       animations: animations,
       duration: 3.0,
@@ -460,7 +452,7 @@ class SampleProjectsCatalog {
   /// Starter document for the 6-Step Guided "Make an Animation" Lab.
   ///
   /// Uses `fill: null` on all hollow rings and motion trajectory guides so the
-  /// target reticle renders as a crisp hollow cyan target instead of a black circle.
+  /// target reticle renders as a crisp hollow indigo target instead of a black circle.
   static Document buildGuidedTutorialStarterDocument() {
     const double w = 1024;
     const double h = 768;
@@ -474,7 +466,7 @@ class SampleProjectsCatalog {
       height: 4,
       cornerRadius: 2,
       locked: true,
-      style: ShapeStyle(fill: RgbaColor(0xFF232B36)),
+      style: ShapeStyle(fill: RgbaColor(0xFF20232A)),
     );
 
     // Curved motion trajectory guide connecting start (245, 495) to target (760, 280)
@@ -488,13 +480,13 @@ class SampleProjectsCatalog {
       ]),
       style: const ShapeStyle(
         fill: null,
-        stroke: RgbaColor(0xFF1E293B),
+        stroke: RgbaColor(0xFF262932),
         strokeWidth: 2.5,
         strokeCap: StrokeCap.round,
       ),
     );
 
-    // Outer & Inner Hollow Cyan Target Reticle (`fill: null`!)
+    // Outer & Inner Hollow Electric Indigo Target Reticle (`fill: null`!)
     const targetRing = EllipseNode(
       id: 'target_goal_ring',
       name: 'Target Destination Ring',
@@ -505,7 +497,7 @@ class SampleProjectsCatalog {
       locked: true,
       style: ShapeStyle(
         fill: null,
-        stroke: RgbaColor(0xFF06B6D4),
+        stroke: RgbaColor(0xFF6366F1),
         strokeWidth: 2.5,
       ),
     );
@@ -519,8 +511,8 @@ class SampleProjectsCatalog {
       ry: 28,
       locked: true,
       style: ShapeStyle(
-        fill: RgbaColor(0xFF11262E),
-        stroke: RgbaColor(0xFF22D3EE),
+        fill: RgbaColor(0xFF1E1F36),
+        stroke: RgbaColor(0xFF818CF8),
         strokeWidth: 1.5,
       ),
     );
@@ -535,8 +527,8 @@ class SampleProjectsCatalog {
       cornerRadius: 26,
       transform: Transform2D(originX: 245, originY: 495),
       style: ShapeStyle(
-        fill: RgbaColor(0xFFF59E0B),
-        stroke: RgbaColor(0xFFFBBF24),
+        fill: RgbaColor(0xFFF43F5E),
+        stroke: RgbaColor(0xFFFB7185),
         strokeWidth: 3,
       ),
     );
@@ -544,7 +536,7 @@ class SampleProjectsCatalog {
     return Document(
       width: w,
       height: h,
-      background: const RgbaColor(0xFF13171D),
+      background: const RgbaColor(0xFF121317),
       duration: 3.0,
       fps: 60.0,
       root: GroupNode(
@@ -593,8 +585,8 @@ class SampleProjectsCatalog {
       cornerRadius: 36,
       transform: Transform2D(originX: 512, originY: 240),
       style: ShapeStyle(
-        fill: RgbaColor(0xFFF59E0B),
-        stroke: RgbaColor(0xFFFBBF24),
+        fill: RgbaColor(0xFFF43F5E),
+        stroke: RgbaColor(0xFFFB7185),
         strokeWidth: 4,
       ),
     );
@@ -602,7 +594,7 @@ class SampleProjectsCatalog {
     return Document(
       width: w,
       height: h,
-      background: const RgbaColor(0xFF13171D),
+      background: const RgbaColor(0xFF121317),
       duration: 2.0,
       fps: 60.0,
       root: const GroupNode(
@@ -657,9 +649,9 @@ class SampleProjectsCatalog {
           AnimProperty.fill: Track(
             AnimProperty.fill,
             [
-              Keyframe(0.0, const RgbaColor(0xFFF59E0B).value.toDouble()),
-              Keyframe(1.0, const RgbaColor(0xFF06B6D4).value.toDouble()),
-              Keyframe(2.0, const RgbaColor(0xFFF59E0B).value.toDouble()),
+              Keyframe(0.0, const RgbaColor(0xFFF43F5E).value.toDouble()),
+              Keyframe(1.0, const RgbaColor(0xFF6366F1).value.toDouble()),
+              Keyframe(2.0, const RgbaColor(0xFFF43F5E).value.toDouble()),
             ],
           ),
         }),
@@ -701,29 +693,29 @@ class SampleProjectsCatalog {
       ry: 220,
       style: ShapeStyle(
         fill: null,
-        stroke: RgbaColor(0xFF232B36),
+        stroke: RgbaColor(0xFF262932),
         strokeWidth: 2,
       ),
     );
 
     const sunCore = EllipseNode(
       id: 'sun_core',
-      name: 'Amber Core Sun',
+      name: 'Coral Core Sun',
       cx: cx,
       cy: cy,
       rx: 68,
       ry: 68,
       transform: Transform2D(originX: cx, originY: cy),
       style: ShapeStyle(
-        fill: RgbaColor(0xFFF59E0B),
-        stroke: RgbaColor(0xFFFBBF24),
+        fill: RgbaColor(0xFFF43F5E),
+        stroke: RgbaColor(0xFFFB7185),
         strokeWidth: 5,
       ),
     );
 
     const planet = EllipseNode(
       id: 'cyan_planet',
-      name: 'Orbiting Cyan Planet',
+      name: 'Orbiting Indigo Planet',
       cx: cx + 220,
       cy: cy,
       rx: 28,
@@ -731,8 +723,8 @@ class SampleProjectsCatalog {
       // Pivot around the Sun's center (cx, cy)!
       transform: Transform2D(originX: cx, originY: cy),
       style: ShapeStyle(
-        fill: RgbaColor(0xFF06B6D4),
-        stroke: RgbaColor(0xFF22D3EE),
+        fill: RgbaColor(0xFF6366F1),
+        stroke: RgbaColor(0xFF818CF8),
         strokeWidth: 3.5,
       ),
     );
@@ -740,7 +732,7 @@ class SampleProjectsCatalog {
     return Document(
       width: w,
       height: h,
-      background: const RgbaColor(0xFF13171D),
+      background: const RgbaColor(0xFF121317),
       duration: 3.0,
       fps: 60.0,
       root: const GroupNode(
@@ -795,7 +787,7 @@ class SampleProjectsCatalog {
 
     const ringOuter = RectNode(
       id: 'pulse_outer',
-      name: 'Outer Cyan Frame',
+      name: 'Outer Indigo Frame',
       x: cx - 180,
       y: cy - 180,
       width: 360,
@@ -804,14 +796,14 @@ class SampleProjectsCatalog {
       transform: Transform2D(originX: cx, originY: cy),
       style: ShapeStyle(
         fill: null,
-        stroke: RgbaColor(0xFF06B6D4),
+        stroke: RgbaColor(0xFF6366F1),
         strokeWidth: 5,
       ),
     );
 
     const ringInner = RectNode(
       id: 'pulse_inner',
-      name: 'Inner Amber Diamond',
+      name: 'Inner Coral Diamond',
       x: cx - 100,
       y: cy - 100,
       width: 200,
@@ -819,8 +811,8 @@ class SampleProjectsCatalog {
       cornerRadius: 28,
       transform: Transform2D(originX: cx, originY: cy, rotation: 45),
       style: ShapeStyle(
-        fill: RgbaColor(0xFFF59E0B),
-        stroke: RgbaColor(0xFFFBBF24),
+        fill: RgbaColor(0xFFF43F5E),
+        stroke: RgbaColor(0xFFFB7185),
         strokeWidth: 4,
       ),
     );
@@ -828,7 +820,7 @@ class SampleProjectsCatalog {
     return Document(
       width: w,
       height: h,
-      background: const RgbaColor(0xFF13171D),
+      background: const RgbaColor(0xFF121317),
       duration: 2.5,
       fps: 60.0,
       root: const GroupNode(
@@ -896,11 +888,11 @@ class SampleProjectsCatalog {
     final animations = <String, NodeAnimation>{};
 
     const palette = <RgbaColor>[
-      RgbaColor(0xFF06B6D4),
-      RgbaColor(0xFF22D3EE),
-      RgbaColor(0xFFF59E0B),
-      RgbaColor(0xFFFBBF24),
-      RgbaColor(0xFF1E293B),
+      RgbaColor(0xFF6366F1),
+      RgbaColor(0xFF818CF8),
+      RgbaColor(0xFFF43F5E),
+      RgbaColor(0xFFFB7185),
+      RgbaColor(0xFF262932),
     ];
 
     for (var i = 0; i < nodeCount; i++) {

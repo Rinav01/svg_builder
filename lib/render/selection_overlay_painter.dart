@@ -381,6 +381,14 @@ class SelectionOverlayPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant SelectionOverlayPainter oldDelegate) {
+    if (selectedNodeIds.isEmpty &&
+        oldDelegate.selectedNodeIds.isEmpty &&
+        smartGuides.isEmpty &&
+        oldDelegate.smartGuides.isEmpty &&
+        marqueeBounds == null &&
+        oldDelegate.marqueeBounds == null) {
+      return false;
+    }
     return oldDelegate.document != document ||
         oldDelegate.baseDocument != baseDocument ||
         oldDelegate.showMotionPaths != showMotionPaths ||

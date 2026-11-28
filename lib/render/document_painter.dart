@@ -55,11 +55,11 @@ class DocumentPainter extends CustomPainter {
         _paintArtboardGrid(canvas, artboardRect, bgColor);
       }
 
-      // Crisp 1px artboard boundary outline
+      // Subtle tonal artboard boundary outline
       canvas.drawRect(
         artboardRect,
         Paint()
-          ..color = const Color(0xFF232B36)
+          ..color = const Color(0xFF1F2229)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.0,
       );
@@ -72,7 +72,7 @@ class DocumentPainter extends CustomPainter {
         text: TextSpan(
           text: stageLabel,
           style: const TextStyle(
-            color: Color(0xFF64748B),
+            color: Color(0xFF71717A),
             fontSize: 11,
             fontWeight: FontWeight.w500,
           ),
@@ -92,13 +92,13 @@ class DocumentPainter extends CustomPainter {
       canvas.clipRect(artboardRect);
     }
 
-    // Onion skinning: previous frame (warm amber/rose tint) & next frame (cool teal-cyan tint)
+    // Onion skinning: previous frame (warm coral-rose tint) & next frame (electric indigo tint)
     if (onionPrevDocument != null) {
       canvas.saveLayer(
         artboardRect,
         Paint()
           ..color = const Color.fromRGBO(255, 255, 255, 0.22)
-          ..colorFilter = const ColorFilter.mode(Color(0xAAF59E0B), BlendMode.modulate),
+          ..colorFilter = const ColorFilter.mode(Color(0xAAF43F5E), BlendMode.modulate),
       );
       for (final layer in onionPrevDocument!.layers) {
         _paintNode(canvas, layer);
@@ -111,7 +111,7 @@ class DocumentPainter extends CustomPainter {
         artboardRect,
         Paint()
           ..color = const Color.fromRGBO(255, 255, 255, 0.22)
-          ..colorFilter = const ColorFilter.mode(Color(0xAA06B6D4), BlendMode.modulate),
+          ..colorFilter = const ColorFilter.mode(Color(0xAA6366F1), BlendMode.modulate),
       );
       for (final layer in onionNextDocument!.layers) {
         _paintNode(canvas, layer);
@@ -150,8 +150,10 @@ class DocumentPainter extends CustomPainter {
     }
   }
 
-  void _paintNode(Canvas canvas, Node node) {
+  void _paintNode(Canvas canvas, Node node, [double parentOpacity = 1.0]) {
     if (!node.visible) return;
+    final effectiveOpacity = (parentOpacity * node.opacity).clamp(0.0, 1.0);
+    if (effectiveOpacity <= 0.001) return;
 
     canvas.save();
 
@@ -160,17 +162,10 @@ class DocumentPainter extends CustomPainter {
       canvas.transform(matrix.toMatrix4());
     }
 
-    if (node.opacity < 1.0) {
-      canvas.saveLayer(
-        null,
-        Paint()..color = Color.fromRGBO(0, 0, 0, node.opacity),
-      );
-    }
-
     switch (node) {
       case GroupNode():
         for (final child in node.children) {
-          _paintNode(canvas, child);
+          _paintNode(canvas, child, effectiveOpacity);
         }
       case ShapeNode():
         final uiPath = node.toPath().toUiPath();
@@ -178,32 +173,32 @@ class DocumentPainter extends CustomPainter {
           uiPath.fillType = ui.PathFillType.evenOdd;
         }
 
-        final fillPaint = node.style.toFillPaint();
+        final fillPaint = node.style.toFillPaint(opacity: effectiveOpacity);
         if (fillPaint != null) {
           canvas.drawPath(uiPath, fillPaint);
         }
 
-        final strokePaint = node.style.toStrokePaint();
+        final strokePaint = node.style.toStrokePaint(opacity: effectiveOpacity);
         if (strokePaint != null) {
           canvas.drawPath(uiPath, strokePaint);
         }
       case TextNode():
+        final baseTextColor = node.fill?.toUiColor() ?? Colors.black;
+        final textColor = effectiveOpacity >= 0.999
+            ? baseTextColor
+            : baseTextColor.withValues(alpha: (baseTextColor.a * effectiveOpacity).clamp(0.0, 1.0));
         final textPainter = TextPainter(
           text: TextSpan(
             text: node.text,
             style: TextStyle(
               fontSize: node.fontSize,
               fontFamily: node.fontFamily,
-              color: node.fill?.toUiColor() ?? Colors.black,
+              color: textColor,
             ),
           ),
           textDirection: TextDirection.ltr,
         )..layout();
         textPainter.paint(canvas, Offset(node.x, node.y));
-    }
-
-    if (node.opacity < 1.0) {
-      canvas.restore();
     }
 
     canvas.restore();
@@ -284,7 +279,7 @@ class DocumentPainter extends CustomPainter {
 
   void _paintPathNodeHandles(Canvas canvas, PathNode node, Matrix2D fullMatrix) {
     final tangentPaint = Paint()
-      ..color = const Color(0xFF22D3EE)
+      ..color = const Color(0xFF818CF8)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.25;
 
@@ -292,15 +287,15 @@ class DocumentPainter extends CustomPainter {
       ..color = Colors.white
       ..style = PaintingStyle.fill;
     final anchorStroke = Paint()
-      ..color = const Color(0xFF06B6D4)
+      ..color = const Color(0xFF6366F1)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5;
 
     final controlPaint = Paint()
-      ..color = const Color(0xFFF59E0B)
+      ..color = const Color(0xFFF43F5E)
       ..style = PaintingStyle.fill;
     final controlStroke = Paint()
-      ..color = const Color(0xFF0D1014)
+      ..color = const Color(0xFF0B0C0E)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0;
 
@@ -392,7 +387,7 @@ class DocumentPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant DocumentPainter oldDelegate) {
     return oldDelegate.document != document ||
-        oldDelegate.selectedNodeIds != selectedNodeIds ||
+        (drawSelectionHandles && oldDelegate.selectedNodeIds != selectedNodeIds) ||
         oldDelegate.isNodeEditMode != isNodeEditMode ||
         oldDelegate.peerPresences != peerPresences ||
         oldDelegate.clipToArtboard != clipToArtboard ||

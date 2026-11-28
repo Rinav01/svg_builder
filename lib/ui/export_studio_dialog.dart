@@ -253,8 +253,7 @@ class _ExportStudioDialogState extends State<ExportStudioDialog>
     return Dialog(
       backgroundColor: StudioTheme.obsidianSurface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: StudioTheme.obsidianBorderBright),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 780, maxHeight: 500),
@@ -263,21 +262,19 @@ class _ExportStudioDialogState extends State<ExportStudioDialog>
           children: [
             // 1. Top Modal Header
             Container(
-              height: 46,
+              height: 48,
               padding: const EdgeInsets.symmetric(horizontal: 16),
               decoration: const BoxDecoration(
                 color: StudioTheme.obsidianSurface,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
-                border: Border(bottom: BorderSide(color: StudioTheme.obsidianBorder)),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
               ),
               child: Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(5),
+                    padding: const EdgeInsets.all(6),
                     decoration: BoxDecoration(
                       color: StudioTheme.accentAmberSurface,
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: StudioTheme.accentAmber),
+                      borderRadius: BorderRadius.circular(7),
                     ),
                     child: const Icon(Icons.bolt, size: 15, color: StudioTheme.accentAmberBright),
                   ),
@@ -292,11 +289,10 @@ class _ExportStudioDialogState extends State<ExportStudioDialog>
                   ),
                   const SizedBox(width: 10),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: StudioTheme.obsidianVoid,
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border.all(color: StudioTheme.obsidianBorder),
+                      color: StudioTheme.obsidianElevated,
+                      borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
                       '${_doc.width.toInt()}×${_doc.height.toInt()}  •  ${_doc.fps.toInt()} FPS',
@@ -329,7 +325,7 @@ class _ExportStudioDialogState extends State<ExportStudioDialog>
                       padding: const EdgeInsets.all(14),
                       decoration: const BoxDecoration(
                         color: StudioTheme.obsidianVoid,
-                        border: Border(right: BorderSide(color: StudioTheme.obsidianBorder)),
+                        borderRadius: BorderRadius.only(bottomLeft: Radius.circular(14)),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -362,8 +358,7 @@ class _ExportStudioDialogState extends State<ExportStudioDialog>
                                 color: _backdrop == ExportStageBackdrop.light
                                     ? const Color(0xFFF8FAFC)
                                     : StudioTheme.obsidianSurface,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: StudioTheme.obsidianBorderBright),
+                                borderRadius: BorderRadius.circular(10),
                               ),
                               clipBehavior: Clip.hardEdge,
                               child: Stack(
@@ -481,12 +476,11 @@ class _ExportStudioDialogState extends State<ExportStudioDialog>
                         children: [
                           // Format Segmented Selector
                           Container(
-                            height: 34,
+                            height: 36,
                             padding: const EdgeInsets.all(3),
                             decoration: BoxDecoration(
                               color: StudioTheme.obsidianVoid,
-                              borderRadius: BorderRadius.circular(7),
-                              border: Border.all(color: StudioTheme.obsidianBorder),
+                              borderRadius: BorderRadius.circular(8),
                             ),
                             child: Row(
                               children: [
@@ -510,12 +504,12 @@ class _ExportStudioDialogState extends State<ExportStudioDialog>
                           Row(
                             children: [
                               if (_format != ExportStudioFormat.png) ...[
-                                OutlinedButton.icon(
-                                  style: OutlinedButton.styleFrom(
+                                FilledButton.tonalIcon(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: StudioTheme.obsidianElevated,
                                     foregroundColor: StudioTheme.textPrimary,
-                                    side: const BorderSide(color: StudioTheme.obsidianBorderBright),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
                                   ),
                                   icon: const Icon(Icons.copy, size: 14),
                                   label: const Text('Copy Code', style: TextStyle(fontSize: 12)),
@@ -523,12 +517,12 @@ class _ExportStudioDialogState extends State<ExportStudioDialog>
                                 ),
                                 const SizedBox(width: 8),
                               ],
-                              OutlinedButton.icon(
-                                style: OutlinedButton.styleFrom(
+                              FilledButton.tonalIcon(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: StudioTheme.obsidianElevated,
                                   foregroundColor: StudioTheme.textPrimary,
-                                  side: const BorderSide(color: StudioTheme.obsidianBorderBright),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
                                 ),
                                 icon: const Icon(Icons.ios_share, size: 14),
                                 label: const Text('Share', style: TextStyle(fontSize: 12)),
@@ -539,7 +533,7 @@ class _ExportStudioDialogState extends State<ExportStudioDialog>
                                 style: FilledButton.styleFrom(
                                   backgroundColor: StudioTheme.accentAmber,
                                   foregroundColor: StudioTheme.obsidianVoid,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                                 ),
                                 icon: const Icon(Icons.download_rounded, size: 16),
@@ -576,11 +570,10 @@ class _ExportStudioDialogState extends State<ExportStudioDialog>
     }
 
     return Container(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: StudioTheme.obsidianVoid,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: StudioTheme.obsidianBorder),
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -634,8 +627,7 @@ class _ExportStudioDialogState extends State<ExportStudioDialog>
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: StudioTheme.obsidianVoid,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: StudioTheme.obsidianBorder),
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -657,7 +649,7 @@ class _ExportStudioDialogState extends State<ExportStudioDialog>
                     padding: const EdgeInsets.only(right: 6),
                     child: InkWell(
                       onTap: () => setState(() => _pngScale = s),
-                      borderRadius: BorderRadius.circular(6),
+                      borderRadius: BorderRadius.circular(8),
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 10),
                         alignment: Alignment.center,
@@ -665,12 +657,7 @@ class _ExportStudioDialogState extends State<ExportStudioDialog>
                           color: _pngScale == s
                               ? StudioTheme.accentCyanSurface
                               : StudioTheme.obsidianSurface,
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(
-                            color: _pngScale == s
-                                ? StudioTheme.accentCyan
-                                : StudioTheme.obsidianBorder,
-                          ),
+                          borderRadius: BorderRadius.circular(8),
                         ),
                         child: Column(
                           children: [
@@ -754,15 +741,12 @@ class _ExportStudioDialogState extends State<ExportStudioDialog>
     final isSelected = _backdrop == mode;
     return InkWell(
       onTap: () => setState(() => _backdrop = mode),
-      borderRadius: BorderRadius.circular(4),
+      borderRadius: BorderRadius.circular(6),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         decoration: BoxDecoration(
           color: isSelected ? StudioTheme.obsidianElevated : Colors.transparent,
-          borderRadius: BorderRadius.circular(4),
-          border: Border.all(
-            color: isSelected ? StudioTheme.obsidianBorderBright : StudioTheme.obsidianBorder,
-          ),
+          borderRadius: BorderRadius.circular(6),
         ),
         child: Text(
           label,
@@ -778,11 +762,10 @@ class _ExportStudioDialogState extends State<ExportStudioDialog>
 
   Widget _telemetryBadge(String text, Color textColor) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: StudioTheme.obsidianSurface,
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: StudioTheme.obsidianBorder),
+        borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
         text,

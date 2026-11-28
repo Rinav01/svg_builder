@@ -311,10 +311,8 @@ class RectNode extends ShapeNode {
     );
     // Preserve cached PathData across transform/style animations when geometry is unchanged!
     if (x == null && y == null && width == null && height == null && cornerRadius == null) {
-      final cached = _rectPathCache[this];
-      if (cached != null) {
-        _rectPathCache[next] = cached;
-      }
+      final cached = _rectPathCache[this] ?? toPath();
+      _rectPathCache[next] = cached;
     }
     return next;
   }
@@ -399,10 +397,8 @@ class EllipseNode extends ShapeNode {
     );
     // Preserve cached PathData across transform/style animations when geometry is unchanged!
     if (cx == null && cy == null && rx == null && ry == null) {
-      final cached = _ellipsePathCache[this];
-      if (cached != null) {
-        _ellipsePathCache[next] = cached;
-      }
+      final cached = _ellipsePathCache[this] ?? toPath();
+      _ellipsePathCache[next] = cached;
     }
     return next;
   }

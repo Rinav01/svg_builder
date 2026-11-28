@@ -4,10 +4,12 @@ import '../render/document_painter.dart';
 import '../services/compute_isolate_service.dart';
 import '../services/database/database.dart';
 import '../services/file_storage_service.dart';
+import '../services/studio_tour_service.dart';
 import 'editor_screen.dart';
 import 'intro_engine_screen.dart';
 import 'onboarding_guide_dialog.dart';
 import 'theme/studio_theme.dart';
+import 'widgets/glass_pod.dart';
 
 /// Studio preset artboard template for "+ New File".
 class ArtboardPreset {
@@ -85,6 +87,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _database = widget.database ?? AppDatabase();
+    StudioTourService.instance.init();
     _guidedLabPreviewDoc = SampleProjectsCatalog.buildGuidedTutorialStarterDocument();
     _templatePreviewDocs = {
       for (final t in SampleProjectsCatalog.templates) t.id: t.builder(),
@@ -126,7 +129,7 @@ class _HomeScreenState extends State<HomeScreen> {
     double width = 1024,
     double height = 768,
     String title = 'Untitled Drawing',
-    RgbaColor background = const RgbaColor(0xFF13171D),
+    RgbaColor background = const RgbaColor(0xFF121317),
   }) async {
     final newId = 'proj_${DateTime.now().millisecondsSinceEpoch}';
     final defaultDoc = Document(
@@ -183,8 +186,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     padding: const EdgeInsets.all(3),
                     decoration: BoxDecoration(
                       color: StudioTheme.obsidianVoid,
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: StudioTheme.obsidianBorder),
+                      borderRadius: BorderRadius.circular(8),
                     ),
                     child: Row(
                       children: [
@@ -192,14 +194,14 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: GestureDetector(
                             onTap: () => setModalState(() => darkCanvas = true),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              padding: const EdgeInsets.symmetric(vertical: 7),
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
                                 color: darkCanvas ? StudioTheme.obsidianSurface : Colors.transparent,
-                                borderRadius: BorderRadius.circular(4),
+                                borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
-                                'Dark Studio (#13171D)',
+                                'Carbon Graphite (#121317)',
                                 style: TextStyle(
                                   color: darkCanvas ? StudioTheme.textPrimary : StudioTheme.textSecondary,
                                   fontSize: 11.5,
@@ -213,11 +215,11 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: GestureDetector(
                             onTap: () => setModalState(() => darkCanvas = false),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              padding: const EdgeInsets.symmetric(vertical: 7),
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
                                 color: !darkCanvas ? StudioTheme.obsidianSurface : Colors.transparent,
-                                borderRadius: BorderRadius.circular(4),
+                                borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
                                 'Light Paper (#F8FAFC)',
@@ -239,13 +241,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       padding: const EdgeInsets.only(bottom: 8),
                       child: InkWell(
                         onTap: () => Navigator.pop(context, preset),
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(10),
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                           decoration: BoxDecoration(
                             color: StudioTheme.obsidianSurface,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: StudioTheme.obsidianBorder),
+                            borderRadius: BorderRadius.circular(10),
                           ),
                           child: Row(
                             children: [
@@ -253,7 +254,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 padding: const EdgeInsets.all(7),
                                 decoration: BoxDecoration(
                                   color: StudioTheme.obsidianVoid,
-                                  borderRadius: BorderRadius.circular(6),
+                                  borderRadius: BorderRadius.circular(7),
                                 ),
                                 child: Icon(preset.icon, color: StudioTheme.accentCyanBright, size: 18),
                               ),
@@ -306,7 +307,7 @@ class _HomeScreenState extends State<HomeScreen> {
       await _createNewProject(
         width: selected.width,
         height: selected.height,
-        background: darkCanvas ? const RgbaColor(0xFF13171D) : const RgbaColor(0xFFF8FAFC),
+        background: darkCanvas ? const RgbaColor(0xFF121317) : const RgbaColor(0xFFF8FAFC),
       );
     }
   }
@@ -370,6 +371,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _startGuidedAnimationLab() async {
+    await StudioTourService.instance.resetTourForReplay();
     final newId = 'proj_tutorial_${DateTime.now().millisecondsSinceEpoch}';
     final tutorialDoc = SampleProjectsCatalog.buildGuidedTutorialStarterDocument();
     final json = await ComputeIsolateService.encodeProjectAsync(tutorialDoc);
@@ -492,11 +494,10 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       backgroundColor: StudioTheme.obsidianVoid,
       appBar: AppBar(
-        toolbarHeight: 50,
+        toolbarHeight: 52,
         backgroundColor: StudioTheme.obsidianSurface,
         foregroundColor: StudioTheme.textPrimary,
         elevation: 0,
-        shape: const Border(bottom: BorderSide(color: StudioTheme.obsidianBorder)),
         title: Row(
           children: [
             Container(
@@ -504,8 +505,7 @@ class _HomeScreenState extends State<HomeScreen> {
               height: 28,
               decoration: BoxDecoration(
                 color: StudioTheme.accentCyanSurface,
-                borderRadius: BorderRadius.circular(7),
-                border: Border.all(color: StudioTheme.accentCyan),
+                borderRadius: BorderRadius.circular(8),
               ),
               child: const Icon(Icons.gesture, color: StudioTheme.accentCyanBright, size: 16),
             ),
@@ -525,17 +525,17 @@ class _HomeScreenState extends State<HomeScreen> {
               style: const TextStyle(color: StudioTheme.textPrimary, fontSize: 12.5),
               decoration: InputDecoration(
                 filled: true,
-                fillColor: StudioTheme.obsidianVoid,
+                fillColor: StudioTheme.obsidianElevated,
                 hintText: 'Search files...',
                 hintStyle: const TextStyle(color: StudioTheme.textMuted, fontSize: 12),
                 prefixIcon: const Icon(Icons.search, size: 15, color: StudioTheme.textMuted),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 10),
                 enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(6),
-                  borderSide: const BorderSide(color: StudioTheme.obsidianBorder),
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide.none,
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(8),
                   borderSide: const BorderSide(color: StudioTheme.accentCyan, width: 1.2),
                 ),
               ),
@@ -555,13 +555,45 @@ class _HomeScreenState extends State<HomeScreen> {
             visualDensity: VisualDensity.compact,
             onPressed: () => OnboardingGuideDialog.show(context),
           ),
-          const SizedBox(width: 4),
-          OutlinedButton(
-            style: OutlinedButton.styleFrom(
+          const SizedBox(width: 6),
+          // Dedicated "Take Guided Tour" Universal Button
+          ValueListenableBuilder<bool>(
+            valueListenable: StudioTourService.instance.hasCompletedNotifier,
+            builder: (context, completed, _) {
+              return FilledButton.tonalIcon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: completed
+                      ? StudioTheme.glassElevatedFill
+                      : StudioTheme.accentCyanSurface,
+                  foregroundColor: StudioTheme.textPrimary,
+                  side: BorderSide(
+                    color: completed ? StudioTheme.glassRimSubtle : StudioTheme.accentCyan,
+                    width: 0.9,
+                  ),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                  minimumSize: Size.zero,
+                ),
+                icon: Icon(
+                  completed ? Icons.replay_rounded : Icons.explore_outlined,
+                  size: 14,
+                  color: StudioTheme.accentCyanBright,
+                ),
+                label: Text(
+                  completed ? 'Replay Guided Tour' : 'Take Guided Tour',
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+                onPressed: _startGuidedAnimationLab,
+              );
+            },
+          ),
+          const SizedBox(width: 6),
+          FilledButton.tonal(
+            style: FilledButton.styleFrom(
+              backgroundColor: StudioTheme.obsidianElevated,
               foregroundColor: StudioTheme.textPrimary,
-              side: const BorderSide(color: StudioTheme.obsidianBorderBright),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               minimumSize: Size.zero,
             ),
             onPressed: _showPresetPicker,
@@ -572,7 +604,7 @@ class _HomeScreenState extends State<HomeScreen> {
             style: FilledButton.styleFrom(
               backgroundColor: StudioTheme.accentAmber,
               foregroundColor: StudioTheme.obsidianVoid,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               minimumSize: Size.zero,
             ),
@@ -619,10 +651,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildVisualTemplateShelf() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
       decoration: const BoxDecoration(
         color: StudioTheme.obsidianSurface,
-        border: Border(bottom: BorderSide(color: StudioTheme.obsidianBorder)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -712,18 +743,15 @@ class _HomeScreenState extends State<HomeScreen> {
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
+      borderRadius: BorderRadius.circular(12),
+      child: GlassPod(
         width: 245,
-        height: 68,
+        height: 70,
+        borderRadius: 12,
+        enableBlur: false,
         padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: StudioTheme.obsidianVoid,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: isFeatured ? StudioTheme.accentAmber.withAlpha(140) : StudioTheme.obsidianBorder,
-          ),
-        ),
+        tintColor: isFeatured ? StudioTheme.glassCoralTint : null,
+        rimColor: isFeatured ? StudioTheme.accentAmber.withValues(alpha: 0.45) : StudioTheme.glassRimBorder,
         child: Row(
           children: [
             // Miniature Live Vector Preview Thumbnail
@@ -734,8 +762,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   color: previewDoc.background != null
                       ? Color(previewDoc.background!.value)
                       : StudioTheme.obsidianSurface,
-                  borderRadius: BorderRadius.circular(5),
-                  border: Border.all(color: StudioTheme.obsidianBorderBright),
+                  borderRadius: BorderRadius.circular(7),
                 ),
                 clipBehavior: Clip.hardEdge,
                 child: FittedBox(
@@ -798,10 +825,9 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           Container(
             padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
+            decoration: const BoxDecoration(
               color: StudioTheme.obsidianSurface,
               shape: BoxShape.circle,
-              border: Border.all(color: StudioTheme.obsidianBorder),
             ),
             child: const Icon(Icons.draw_outlined, size: 44, color: StudioTheme.accentCyan),
           ),
@@ -864,28 +890,26 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return InkWell(
       onTap: () => _openProject(project),
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        decoration: BoxDecoration(
-          color: StudioTheme.obsidianSurface,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: StudioTheme.obsidianBorder),
-        ),
+      borderRadius: BorderRadius.circular(14),
+      child: GlassPod(
+        borderRadius: 14,
+        enableBlur: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // Live Vector Miniature Artboard Preview Area
             Expanded(
               child: Container(
-                decoration: const BoxDecoration(
-                  color: StudioTheme.obsidianVoid,
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(9)),
+                margin: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                decoration: BoxDecoration(
+                  color: StudioTheme.obsidianElevated,
+                  borderRadius: BorderRadius.circular(8),
                 ),
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
                     Padding(
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.all(10),
                       child: AspectRatio(
                         aspectRatio: (docW / docH).clamp(0.5, 2.0),
                         child: Container(
@@ -893,8 +917,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             color: previewDoc?.background != null
                                 ? Color(previewDoc!.background!.value)
                                 : StudioTheme.obsidianSurface,
-                            borderRadius: BorderRadius.circular(5),
-                            border: Border.all(color: StudioTheme.obsidianBorderBright),
+                            borderRadius: BorderRadius.circular(6),
                           ),
                           clipBehavior: Clip.hardEdge,
                           child: previewDoc != null && elementCount > 0
@@ -927,14 +950,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     // Subtle Animated Indicator Dot (Top Right)
                     if (previewDoc != null && previewDoc.animations.isNotEmpty)
                       Positioned(
-                        top: 10,
-                        right: 10,
+                        top: 8,
+                        right: 8,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                           decoration: BoxDecoration(
                             color: StudioTheme.obsidianSurface,
-                            borderRadius: BorderRadius.circular(4),
-                            border: Border.all(color: StudioTheme.obsidianBorderBright),
+                            borderRadius: BorderRadius.circular(6),
                           ),
                           child: const Row(
                             mainAxisSize: MainAxisSize.min,
@@ -960,10 +982,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
             // Card Footer
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-              decoration: const BoxDecoration(
-                border: Border(top: BorderSide(color: StudioTheme.obsidianBorder)),
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               child: Row(
                 children: [
                   Expanded(

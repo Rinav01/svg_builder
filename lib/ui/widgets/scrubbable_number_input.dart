@@ -108,9 +108,9 @@ class _ScrubbableNumberInputState extends State<ScrubbableNumberInput> {
 
   @override
   Widget build(BuildContext context) {
-    final borderColor = _isScrubbing
+    final activeBorderColor = _isScrubbing
         ? StudioTheme.accentAmber
-        : (_focusNode.hasFocus ? StudioTheme.accentCyan : StudioTheme.obsidianBorder);
+        : (_focusNode.hasFocus ? StudioTheme.accentCyan : Colors.transparent);
 
     final valueColor = widget.readOnly
         ? StudioTheme.textMuted
@@ -119,18 +119,19 @@ class _ScrubbableNumberInputState extends State<ScrubbableNumberInput> {
             : (widget.isKeyframed ? StudioTheme.accentAmberBright : StudioTheme.textPrimary));
 
     return Container(
-      height: 30,
+      height: 34,
+      padding: const EdgeInsets.only(left: 4),
       decoration: BoxDecoration(
         color: StudioTheme.obsidianVoid,
-        borderRadius: BorderRadius.circular(5),
+        borderRadius: BorderRadius.circular(9),
         border: Border.all(
-          color: borderColor,
-          width: (_isScrubbing || _focusNode.hasFocus) ? 1.2 : 1.0,
+          color: activeBorderColor,
+          width: 1.2,
         ),
       ),
       child: Row(
         children: [
-          // Drag-to-Scrub Prefix Label
+          // Drag-to-Scrub Prefix Pill Badge
           GestureDetector(
             behavior: HitTestBehavior.opaque,
             onHorizontalDragStart: widget.readOnly
@@ -162,14 +163,22 @@ class _ScrubbableNumberInputState extends State<ScrubbableNumberInput> {
               cursor: widget.readOnly
                   ? SystemMouseCursors.basic
                   : SystemMouseCursors.resizeLeftRight,
-              child: Padding(
-                padding: const EdgeInsets.only(left: 8, right: 4),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                decoration: BoxDecoration(
+                  color: _isScrubbing
+                      ? StudioTheme.accentAmberSurface
+                      : StudioTheme.obsidianElevated,
+                  borderRadius: BorderRadius.circular(6),
+                ),
                 child: Text(
                   widget.label,
                   style: TextStyle(
-                    color: _isScrubbing ? StudioTheme.accentAmberBright : StudioTheme.textMuted,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
+                    color: _isScrubbing
+                        ? StudioTheme.accentAmberBright
+                        : StudioTheme.textSecondary,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),

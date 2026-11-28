@@ -58,17 +58,23 @@ extension Matrix2DToFlutter on Matrix2D {
 }
 
 extension ShapeStyleToFlutter on ShapeStyle {
-  ui.Paint? toFillPaint() {
+  ui.Paint? toFillPaint({double opacity = 1.0}) {
     if (!hasFill) return null;
+    final baseColor = fill!.toUiColor();
     return ui.Paint()
-      ..color = fill!.toUiColor()
+      ..color = opacity >= 0.999
+          ? baseColor
+          : baseColor.withValues(alpha: (baseColor.a * opacity).clamp(0.0, 1.0))
       ..style = ui.PaintingStyle.fill;
   }
 
-  ui.Paint? toStrokePaint() {
+  ui.Paint? toStrokePaint({double opacity = 1.0}) {
     if (!hasStroke) return null;
+    final baseColor = stroke!.toUiColor();
     return ui.Paint()
-      ..color = stroke!.toUiColor()
+      ..color = opacity >= 0.999
+          ? baseColor
+          : baseColor.withValues(alpha: (baseColor.a * opacity).clamp(0.0, 1.0))
       ..strokeWidth = strokeWidth
       ..style = ui.PaintingStyle.stroke
       ..strokeCap = switch (strokeCap) {

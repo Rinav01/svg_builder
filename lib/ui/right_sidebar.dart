@@ -4,6 +4,7 @@ import 'editor_controller.dart';
 import 'layers_panel.dart';
 import 'properties_panel.dart';
 import 'theme/studio_theme.dart';
+import 'widgets/glass_pod.dart';
 
 enum SidebarTab { layers, properties }
 
@@ -46,36 +47,45 @@ class _RightSidebarState extends State<RightSidebar> {
           if (n is! GroupNode) totalElements++;
         }
 
-        return Container(
+        final highLoadPlaying =
+            widget.controller.isPlaying && widget.controller.document.animations.length > 80;
+
+        return GlassPod(
           width: widget.width,
-          decoration: const BoxDecoration(
-            color: StudioTheme.obsidianSurface,
-            border: Border(left: BorderSide(color: StudioTheme.obsidianBorder)),
-          ),
+          borderRadius: 16,
+          enableBlur: !highLoadPlaying,
           child: Column(
             children: [
-              // Clean Segmented Switcher Header
+              // Smoked Glass Segmented Switcher Header
               Container(
-                height: 44,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                color: StudioTheme.obsidianSurface,
+                height: 50,
+                padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
+                color: Colors.transparent,
                 child: Row(
                   children: [
                     Expanded(
                       child: Container(
-                        padding: const EdgeInsets.all(2),
+                        padding: const EdgeInsets.all(3),
                         decoration: BoxDecoration(
-                          color: StudioTheme.obsidianVoid,
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: StudioTheme.obsidianBorder),
+                          color: StudioTheme.glassRecessedFill,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: StudioTheme.glassRimSubtle, width: 0.8),
                         ),
                         child: Row(
                           children: [
                             Expanded(
-                              child: _segmentTab('Inspector', SidebarTab.properties),
+                              child: _segmentTab(
+                                Icons.tune_rounded,
+                                'Inspector',
+                                SidebarTab.properties,
+                              ),
                             ),
                             Expanded(
-                              child: _segmentTab('Layers ($totalElements)', SidebarTab.layers),
+                              child: _segmentTab(
+                                Icons.layers_outlined,
+                                'Layers ($totalElements)',
+                                SidebarTab.layers,
+                              ),
                             ),
                           ],
                         ),
@@ -83,18 +93,17 @@ class _RightSidebarState extends State<RightSidebar> {
                     ),
                     const SizedBox(width: 6),
                     IconButton(
-                      icon: const Icon(Icons.close, size: 15, color: StudioTheme.textMuted),
+                      icon: const Icon(Icons.close_rounded, size: 16, color: StudioTheme.textMuted),
                       tooltip: 'Hide Inspector',
                       onPressed: widget.onClose,
                       padding: EdgeInsets.zero,
                       visualDensity: VisualDensity.compact,
                       style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                      constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                      constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
                     ),
                   ],
                 ),
               ),
-              const Divider(color: StudioTheme.obsidianBorder, height: 1),
 
               // Active Tab Content
               Expanded(
@@ -115,24 +124,39 @@ class _RightSidebarState extends State<RightSidebar> {
     );
   }
 
-  Widget _segmentTab(String title, SidebarTab tab) {
+  Widget _segmentTab(IconData icon, String title, SidebarTab tab) {
     final isActive = _activeTab == tab;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => setState(() => _activeTab = tab),
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: isActive ? StudioTheme.obsidianElevated : Colors.transparent,
-          borderRadius: BorderRadius.circular(4),
+          color: isActive ? StudioTheme.obsidianCard : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
         ),
-        child: Text(
-          title,
-          style: TextStyle(
-            color: isActive ? StudioTheme.textPrimary : StudioTheme.textSecondary,
-            fontSize: 11.5,
-            fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
-          ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 13,
+              color: isActive ? StudioTheme.accentCyanBright : StudioTheme.textMuted,
+            ),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                title,
+                style: TextStyle(
+                  color: isActive ? StudioTheme.textPrimary : StudioTheme.textSecondary,
+                  fontSize: 11.5,
+                  fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
         ),
       ),
     );

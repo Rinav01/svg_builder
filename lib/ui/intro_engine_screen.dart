@@ -5,6 +5,7 @@ import '../core/core.dart';
 import '../render/document_painter.dart';
 import '../services/compute_isolate_service.dart';
 import '../services/database/database.dart';
+import '../services/studio_tour_service.dart';
 import 'editor_screen.dart';
 import 'home_screen.dart';
 import 'theme/studio_theme.dart';
@@ -74,6 +75,7 @@ class _IntroEngineScreenState extends State<IntroEngineScreen>
 
   Future<void> _startGuidedAnimationLab() async {
     _ticker.stop();
+    await StudioTourService.instance.resetTourForReplay();
     final db = widget.database ?? AppDatabase();
     final tutorialDoc = SampleProjectsCatalog.buildGuidedTutorialStarterDocument();
     final projectId = 'proj_tutorial_${DateTime.now().millisecondsSinceEpoch}';
@@ -168,21 +170,17 @@ class _IntroEngineScreenState extends State<IntroEngineScreen>
 
   Widget _buildTopHeader(int currentFrame, int totalFrames) {
     return Container(
-      height: 50,
+      height: 52,
       padding: const EdgeInsets.symmetric(horizontal: 20),
-      decoration: const BoxDecoration(
-        color: StudioTheme.obsidianSurface,
-        border: Border(bottom: BorderSide(color: StudioTheme.obsidianBorder)),
-      ),
+      color: StudioTheme.obsidianSurface,
       child: Row(
         children: [
           Container(
-            width: 26,
-            height: 26,
+            width: 28,
+            height: 28,
             decoration: BoxDecoration(
               color: StudioTheme.accentCyanSurface,
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: StudioTheme.accentCyan),
+              borderRadius: BorderRadius.circular(7),
             ),
             child: const Icon(Icons.gesture, color: StudioTheme.accentCyanBright, size: 15),
           ),
@@ -197,11 +195,10 @@ class _IntroEngineScreenState extends State<IntroEngineScreen>
           ),
           const SizedBox(width: 12),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
             decoration: BoxDecoration(
               color: StudioTheme.obsidianElevated,
-              borderRadius: BorderRadius.circular(4),
-              border: Border.all(color: StudioTheme.obsidianBorder),
+              borderRadius: BorderRadius.circular(6),
             ),
             child: const Text(
               'LIVE VECTOR INTRO ENGINE',
@@ -244,8 +241,7 @@ class _IntroEngineScreenState extends State<IntroEngineScreen>
     return Container(
       decoration: BoxDecoration(
         color: StudioTheme.obsidianSurface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: StudioTheme.obsidianBorder),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -256,8 +252,7 @@ class _IntroEngineScreenState extends State<IntroEngineScreen>
               margin: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: StudioTheme.obsidianVoid,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: StudioTheme.obsidianBorder),
+                borderRadius: BorderRadius.circular(10),
               ),
               clipBehavior: Clip.hardEdge,
               child: FittedBox(
@@ -283,8 +278,7 @@ class _IntroEngineScreenState extends State<IntroEngineScreen>
             padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: const BoxDecoration(
               color: StudioTheme.obsidianSurface,
-              borderRadius: BorderRadius.vertical(bottom: Radius.circular(11)),
-              border: Border(top: BorderSide(color: StudioTheme.obsidianBorder)),
+              borderRadius: BorderRadius.vertical(bottom: Radius.circular(14)),
             ),
             child: Row(
               children: [
@@ -411,11 +405,10 @@ class _IntroEngineScreenState extends State<IntroEngineScreen>
         const SizedBox(height: 10),
         SizedBox(
           height: 42,
-          child: OutlinedButton(
-            style: OutlinedButton.styleFrom(
+          child: FilledButton.tonal(
+            style: FilledButton.styleFrom(
               foregroundColor: StudioTheme.textPrimary,
               backgroundColor: StudioTheme.obsidianSurface,
-              side: const BorderSide(color: StudioTheme.obsidianBorderBright),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
             onPressed: _enterStudio,
@@ -438,8 +431,7 @@ class _IntroEngineScreenState extends State<IntroEngineScreen>
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: StudioTheme.obsidianSurface,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: StudioTheme.obsidianBorder),
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -449,7 +441,7 @@ class _IntroEngineScreenState extends State<IntroEngineScreen>
             height: 32,
             decoration: BoxDecoration(
               color: StudioTheme.obsidianElevated,
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.circular(8),
             ),
             child: Icon(icon, color: StudioTheme.accentCyanBright, size: 16),
           ),

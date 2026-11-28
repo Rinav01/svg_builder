@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import '../../core/core.dart';
+import '../../services/studio_tour_service.dart';
 import '../editor_controller.dart';
 
 /// Descriptor for one step of the 6-step interactive "Make an Animation" lab.
@@ -86,6 +87,25 @@ class InteractiveTutorialController extends ChangeNotifier {
   GuidedTutorialStepInfo get currentStep =>
       steps[_currentStepIndex.clamp(0, steps.length - 1)];
 
+  /// Checks the single universal [StudioTourService.instance.hasCompletedGuidedTour] flag
+  /// and auto-starts the tour only if the user hasn't completed or dismissed it yet.
+  Future<void> initUniversalTour({bool forceStart = false}) async {
+    await StudioTourService.instance.init();
+    if (forceStart) {
+      await restartTourExplicitly();
+      return;
+    }
+    if (!StudioTourService.instance.hasCompletedGuidedTour) {
+      startTutorial();
+    }
+  }
+
+  /// Dedicated "Take Guided Tour" replay action: resets the universal flag and starts from Step 1.
+  Future<void> restartTourExplicitly() async {
+    await StudioTourService.instance.resetTourForReplay();
+    startTutorial();
+  }
+
   void startTutorial() {
     _isActive = true;
     _currentStepIndex = 0;
@@ -98,6 +118,7 @@ class InteractiveTutorialController extends ChangeNotifier {
   }
 
   void closeTutorial() {
+    StudioTourService.instance.markTourCompleted();
     if (_isActive) {
       _isActive = false;
       notifyListeners();
@@ -105,6 +126,7 @@ class InteractiveTutorialController extends ChangeNotifier {
   }
 
   void resetTutorial() {
+    StudioTourService.instance.resetTourForReplay();
     _currentStepIndex = 0;
     _isActive = true;
     notifyListeners();
@@ -176,6 +198,9 @@ class InteractiveTutorialController extends ChangeNotifier {
   void _advanceTo(int nextIndex) {
     if (_currentStepIndex != nextIndex) {
       _currentStepIndex = nextIndex;
+      if (isCompleted) {
+        StudioTourService.instance.markTourCompleted();
+      }
       notifyListeners();
     }
   }

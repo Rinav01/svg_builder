@@ -164,8 +164,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
                     decoration: BoxDecoration(
                       color: StudioTheme.obsidianSurface,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: StudioTheme.obsidianBorder),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -246,16 +245,9 @@ class _SplashEmblemPainter extends CustomPainter {
     // Badge Container (144x144 viewport)
     final cardRect = RRect.fromRectAndRadius(
       const Rect.fromLTRB(12, 12, 132, 132),
-      const Radius.circular(20),
+      const Radius.circular(24),
     );
     canvas.drawRRect(cardRect, Paint()..color = StudioTheme.obsidianSurface);
-    canvas.drawRRect(
-      cardRect,
-      Paint()
-        ..color = StudioTheme.obsidianBorder
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.0,
-    );
 
     // Cool Teal-Cyan Bezier Orbit Ring
     final bezierPath = Path()

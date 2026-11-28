@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="obsidian_void">#0F1217</color>
-    <color name="obsidian_surface">#161B22</color>
-    <color name="accent_cyan">#06B6D4</color>
-    <color name="accent_amber">#F59E0B</color>
+    <color name="obsidian_void">#0B0C0E</color>
+    <color name="obsidian_surface">#121317</color>
+    <color name="accent_cyan">#6366F1</color>
+    <color name="accent_amber">#F43F5E</color>
 </resources>
