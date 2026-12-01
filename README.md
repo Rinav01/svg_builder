@@ -2,61 +2,50 @@
 
 A professional, tablet-first vector graphics illustration and keyframe motion studio built with **Flutter**, engineered for **120Hz Android Tablets (API 29+) with S Pen / active stylus**.
 
-SVG Builder bridges the gap between **Linearity Move / Curve** and **Rive / Lottielab** on Android tablets—combining 120Hz pressure-sensitive stylus inking, background Isolate curve fitting, direct cubic Bezier node editing, a multi-track keyframe dope-sheet with auto-keying and onion skinning, local-first SQLite persistence, and a split-screen interactive developer handoff studio (Bodymovin Lottie JSON, standalone SVG 1.1, high-res 1x/2x/4x PNG, and `.svgb` bundles).
+SVG Builder bridges the gap between **Linearity Curve / Move**, **Procreate Dreams**, **Affinity Designer 2 iPad**, and **Rive** on Android tablets—combining 120Hz pressure-sensitive stylus inking, background Isolate curve fitting, direct cubic Bezier node editing, a multi-track keyframe dope-sheet with auto-keying and onion skinning, local-first SQLite persistence, and a split-screen interactive developer handoff studio (Bodymovin Lottie JSON, standalone SVG 1.1, high-res 1x/2x/4x PNG, and `.svgb` bundles).
 
 ---
 
 ## Key Features
 
 ### 1. Carbon Graphite + Smoked Glassmorphism Studio UI (`StudioTheme` & `GlassPod`)
-- **Full-Bleed Infinite Canvas + Floating Island Pods:** The vector canvas fills 100% of the screen underneath floating smoked-glass islands (**Floating Top Studio Island Bar**, **Floating Left Stylus Tool Capsule**, **Floating Right Inspector Pod**, **Floating Bottom Timeline Dope-Sheet Pod**, and **Floating Canvas HUD Pills**).
+- **Full-Bleed Infinite Canvas + Floating Island Pods:** The vector canvas fills 100% of the screen underneath floating smoked-glass islands (**Floating Top Studio Island Bar**, **Floating Left Stylus Tool Capsule**, **Procreate-Style Vertical Brush/Opacity Sliders**, **Floating Right Inspector Pod**, **Floating Bottom Timeline Dope-Sheet Pod**, and **Floating Canvas HUD Pills**).
 - **Carbon Graphite + Electric Indigo + Coral-Rose Palette:**
-  - **85% Carbon Graphite Neutral Foundation:** `#0B0C0E` canvas void, `#121317` panel surface, `#191B20` elevated tonal fill, and `#DE181A22` → `#CC111217` translucent smoked glass gradient with `1px` `#22FFFFFF` specular rims.
-  - **12% Electric Indigo / Periwinkle (`#6366F1` / `#818CF8`):** Active tools, screen-space selection gizmos, cubic Bezier tangent arms, and on-canvas motion trajectory curves.
-  - **3% Coral-Rose Focal Accent (`#F43F5E` / `#FB7185`):** Keyframe diamonds (`◆`), `● Auto-Key` recording indicator, Play button, and primary CTAs.
-- **120Hz-Safe Adaptive Frosted Blur (`GlassPod`):** Renders optical `BackdropFilter` blur (`sigma: 14`) during normal editing and automatically switches to a zero-overhead translucent acrylic composite during active 120Hz stylus strokes or >80-node stress playback so framerate never drops.
+  - **85% Carbon Graphite Neutral Foundation:** `#0B0C0E` dot-matrix canvas void, `#121317` panel surface, `#191B20` elevated tonal fill, and `#DE181A22` → `#CC111217` translucent smoked glass gradient with `1px` `#22FFFFFF` specular rims.
+  - **12% Electric Indigo / Periwinkle (`#6366F1` / `#818CF8`):** Active tools, screen-space selection gizmos, cubic Bezier tangent arms, wireframe outlines, and on-canvas motion trajectory curves.
+  - **3% Coral-Rose Focal Accent (`#F43F5E` / `#FB7185`):** Keyframe diamonds (`◆`), `● Auto-Key` recording indicator, Play button, slow-mo speed indicator, and primary CTAs.
+- **Bundled Offline Typography & Bespoke Vector Icons:** Offline **Inter** variable UI font + **JetBrains Mono** tabular monospace readouts paired with 32 custom pure-vector `StudioIcons` (`lib/ui/widgets/studio_icons.dart`).
+- **Floating Smoked-Glass Toasts & Tactile Haptics (`StudioToast` & `StudioHaptics`):** Top-center `GlassPod` overlay toasts that never cover the bottom Timeline dock, paired with `HapticFeedback` micro-ticks across gestures, tool switches, alignment, and keyframe actions.
+- **120Hz-Safe Adaptive Frosted Blur (`GlassPod`):** Renders optical `BackdropFilter` blur (`sigma: 14`) during normal editing and automatically bypasses framebuffer blur passes during active 120Hz stylus strokes or >80-node stress playback.
 
-### 2. Stylus-First & 120Hz Tablet Ergonomics (S Pen & Active Stylus)
-- **Infinite Design Streamline Stabilizer Pill:** Floating top-left canvas HUD when the Pen tool is active, providing instant brush size (`1–64px`) and live EMA velocity smoothing (`0%–95%`).
-- **Background Isolate Curve Fitting (`ComputeIsolateService`):** Offloads `perfect_freehand` outline generation and Ramer-Douglas-Peucker (RDP) curve simplification off the UI thread on stylus lift.
-- **Pen-Only Mode & Palm Rejection:** Finger touches exclusively pan/zoom the viewport while the S Pen or active stylus draws. Toggleable in 1 tap from the left tool capsule.
-- **Hardware Eraser & S Pen Side Button:** Physical inverted eraser tip (`PointerDeviceKind.invertedStylus`) and S Pen side buttons (`kPrimaryStylusButton`, `kSecondaryStylusButton`) activate real-time stroke erasing with unified undo history.
-- **Procreate-Style Multi-Touch Gestures:** Two-finger tap for **Undo**, three-finger tap for **Redo**, and focal-anchored pinch-to-zoom (`10%` to `1000%`).
+### 2. Pre-Warmed Splash & Full-Viewport Tablet Dashboard (`SplashScreen` & `HomeScreen`)
+- **Pre-Warmed Animated Splash (`SplashScreen`):** 3.2-second glowing gradient progress bar with live percentage readout, orbiting Bezier node accents, engine telemetry chip, and background pre-warming of `StudioTourService`, Drift SQLite projects, and Isolate thumbnail decoding—morphing smoothly into the Dashboard via `Hero(tag: 'studio_brand_mark')` with zero post-splash skeleton flash.
+- **Left Floating Workspace Rail (`HomeScreen`):** On tablet landscape (`>= 960dp`), a `212dp` floating `GlassPod` rail provides 1-tap workspace filtering (**All Files**, **Animated**, **Static Vectors**, and a dedicated full-grid **Templates** browser), Quick Actions (`Artboard Presets`, `Import .svg / .svgb`), and a pinned Guided Lab & Shortcuts card (collapsing cleanly into horizontal filter chips on `< 960dp`).
+- **Editorial Hero Row + Adaptive Gallery:** Features a **Continue Working** spotlight card with large live vector preview paired with a **Quick Start 2×2 Bento** (`Tablet 4:3`, `Motion 16:9`, `Emblem 1:1`, `Import File`), followed by a 3-column Recent Files gallery with an integrated **`+ New Vector Canvas`** card, **Sort Pill** (`Recent`, `Name`, `Oldest`), **Grid / Compact List Toggle**, **GlassPod New Artboard Studio**, and a slim bottom Studio Status footer.
+- **Gallery Batch Multi-Select Mode:** Long-press any project card (or tap `Select`) to enter multi-select mode with glowing Electric Indigo selection rims and a floating smoked-glass batch bar (`Select All` / `Clear`, `Duplicate`, `Delete`, `Done`).
+- **Custom Loaders & Skeletonizers (`studio_loaders.dart`):** 120Hz metallic `StudioShimmer`, `StudioVectorSpinner`, `StudioProjectGridSkeleton`, and `StudioCodeInspectorSkeleton`.
 
-### 3. Visual Bento Inspector & Direct Vector Geometry
-- **Grouped Bento Section Cards (`PropertiesPanel`):**
-  - **Object Identity & Quick Key Pose:** Inline layer name editor paired with a 1-tap `◆ Key` pose button.
-  - **Transform & Opacity:** Drag-to-scrub numeric capsules (`ScrubbableNumberInput` with tactile prefix pill badges for `X`, `Y`, `W`, `H`, `R`, `Op`) paired with touch/stylus visual sliders for **Opacity** and **Corner Radius**.
-  - **Appearance & 1-Tap Quick Swatch Strip:** Fill & Stroke pickers, an inline 8-dot quick color swatch strip for instant 1-tap recoloring, visual **Stroke Width** slider, and segmented **Cap** (`Butt`, `Round`, `Square`) & **Join** (`Miter`, `Round`, `Bevel`) controls.
-  - **Vector Ink Geometry & Depth Operations:** 1-tap **Convert to Path (`To Path`)** for procedural rectangles/ellipses, **RDP Path Simplification (`Simplify`)** with live anchor count badge, **Flip Horizontal (`Flip X`)**, **Flip Vertical (`Flip Y`)**, and Z-order arrangement tiles (`Front`, `Up`, `Down`, `Back`).
-- **Direct Cubic Bezier Node Editing (`PathNodeEditHelper` & `SelectionOverlayPainter`):**
-  - `20px` tablet touch-friendly hit targets for anchor vertices and cubic/quadratic control points, rendering Periwinkle tangent arms (`getControlTangents`) with square white/indigo anchor handles and circular coral-rose control handles.
-- **Rounded Layer Pill Cards (`LayersPanel`):**
-  - Reorderable hierarchical scene graph with rounded glass pill cards, color swatch dots, keyframe diamond indicators, visibility/lock toggles, and multi-selection grouping.
+### 3. Stylus-First & Market-Benchmarked Editor Ergonomics
+- **Procreate-Style Vertical Brush Size & Opacity Thumb Sliders (`StylusSliderPod`):** Automatically docks beside the left tool capsule when **Pen** or **Eraser** is active, letting your non-dominant thumb glide stroke weight (`1–48px`) and opacity (`10–100%`) with a live circular preview bubble while the S Pen stays on the artboard.
+- **Zen / Focus Canvas Mode (`Tab` or Top-Bar Fullscreen Toggle):** Smoothly slides and fades away all floating chrome islands, leaving 98%+ of the display dedicated to the canvas with a minimal corner `Play/Pause` + `Exit Focus` pill.
+- **Wireframe / X-Ray Outline View Mode:** 1-tap toggle in the bottom-right Canvas HUD pill that renders all vector paths as crisp `1px` Electric Indigo (`#818CF8`) hairlines (selected paths in Coral-Rose `#FB7185`) with zero fills.
+- **Touch-Modifier `LOCK` (`1:1` Constrain & `15°` Rotation Snap):** On-screen `Shift`-key equivalent in the Canvas HUD pill that locks squares/circles while drawing, constrains uniform aspect-ratio scaling, and snaps rotation handles to `15°` increments.
+- **Eyedropper Sampling Loupe (`I`) & Auto Document Colors:** Dragging the Eyedropper tool displays a magnified floating color-ring loupe with live hex code (`#6366F1`), samples directly from hit-tested vector shapes, and pairs with an auto-extracted **Document Colors** swatch strip in `PropertiesPanel`.
+- **Zoomed-In Floating Navigator Minimap (`CanvasNavigatorMinimap`):** Automatically appears at top-right when zoomed `>= 140%` with a miniature live artboard preview and draggable Electric Indigo viewport rectangle.
+- **Live 120Hz Transform Readout HUD & Center-Anchored Zoom:** Displays live `JetBrainsMono` coordinates (`X · Y | W×H | Rotation°`) during drags with zero full-tree rebuilds; `+`, `-`, and `1:1` zoom anchor smoothly around the viewport center.
+- **Infinite Design Streamline Stabilizer, Palm Rejection & Procreate Gestures:** Floating Pen stabilizer (`0%–95%`), background Isolate RDP curve fitting, S Pen inverted eraser / side-button erasing, 2-finger Undo, 3-finger Redo, and Two-Pane Smoked-Glass **Gestures & Shortcuts Field Guide** (`?`).
 
-### 4. Multi-Track Keyframe Animation & Motion Engine
-- **Linearity Move `Design | Animate` Workspace Switcher:**
-  - Centered in the floating top island bar: **Design** mode collapses the timeline for maximum drawing area; **Animate** mode expands the floating multi-track dope-sheet, enables on-canvas motion trajectory curves, and activates **Auto-Key**.
-- **SVGator On-Canvas Motion Trajectory Paths (`SelectionOverlayPainter`):**
-  - Renders the selected object's curved spatial motion path across the artboard with 32 sub-frame easing velocity dots and timestamped Coral-Rose keyframe diamonds (`◆ 0.0s`, `◆ 1.5s`).
-- **Rive `● Auto-Key` & Automatic `0.0s` Rest-Pose Pinning:**
-  - Moving, rotating, scaling, or recoloring a node at `t > 0` automatically records a keyframe and pins the node's `0.0s` rest pose on that track's first keyframe in a single coalesced undo command.
-- **Alight Motion 1-Tap Easing Preset Bar & Synchronized Virtualized Dope-Sheet (`TimelineView`):**
-  - Virtualized `ListView.builder(itemExtent: 30.0)` track headers and keyframe lanes with isolated 120Hz playhead repaints.
-  - Selecting any keyframe diamond (`◆`) reveals an inline 1-tap easing preset strip (`Linear`, `Ease Out`, `Ease In-Out`, `Bounce`, `Hold`, `Curve...`).
-- **3-Pass Temporal Onion Skinning (`DocumentPainter`):**
-  - Displays ghost silhouettes of previous frames (Coral-Rose tint) and upcoming frames (Electric Indigo tint).
+### 4. Visual Bento Inspector & Direct Vector Geometry
+- **Grouped Bento Section Cards (`PropertiesPanel`):** Object Identity & `◆ Key` pose button, drag-to-scrub `ScrubbableNumberInput` capsules, **Document Colors** + 1-tap quick swatch strip, 2D HSV Color Studio (`ColorPickerDialog`), **Convert to Path**, **RDP Path Simplification**, **Flip X/Y**, and Z-order arrangement.
+- **Direct Cubic Bezier Node Editing (`PathNodeEditHelper` & `SelectionOverlayPainter`):** `20px` touch-friendly hit targets, Periwinkle tangent arms, circular white/indigo anchor handles, and coral-rose control handles.
+- **Screen-Space Coordinate Rulers (`CanvasRulersPainter`):** Toggleable top/left rulers with live selection span highlighting and dual-density artboard grid with center crosshairs.
 
-### 5. Single Universal Guided Tour Flag (`StudioTourService`)
-- **Universal Persisted State (`hasCompletedGuidedTour`):**
-  - Managed by `StudioTourService.instance` (`lib/services/studio_tour_service.dart`) and persisted locally to `svg_builder_studio_settings.json`.
-  - Automatically launches the 6-step interactive **Guided Animation Lab** coach overlay once for first-time users, and marks the universal flag `true` as soon as the user completes Step 6 or dismisses (`×`) the tour so subsequent project opens never auto-pop the tour.
-- **Dedicated Replay Buttons:**
-  - Users can retake the interactive tour anytime by clicking the dedicated **"Take Guided Tour"** / **"Replay Guided Tour"** button in the **Home Screen** header or **"Take Tour"** in the **Editor Top Studio Island Bar**.
-
-### 6. Lottielab / Rive Split-Screen Export Studio (`ExportStudioDialog`)
-- **Left Pane:** Live 60/120Hz interactive animation preview stage with Play/Pause, timeline scrubber, backdrop switcher (`Dark`, `Light`, `Transparency Grid`), and developer telemetry badges (`Payload KB`, `Layers`, `Frames`, `Bodymovin v5.7.8`).
-- **Right Pane:** Format selector (`Lottie JSON` | `Vector SVG` | `High-Res PNG 1x/2x/4x`), live syntax-scrollable monospace code inspector, **1-Tap Copy Code**, **Share File**, and **Save to Device**.
+### 5. Multi-Track Keyframe Animation & Split-Screen Export Studio
+- **Linearity Move `Design | Animate` Workspace Switcher:** Smoothly collapses/expands the virtualized `TimelineView` (`ListView.builder(itemExtent: 30.0)` with isolated `playheadNotifier`) and toggles on-canvas motion trajectory paths & **Auto-Key**.
+- **Slow-Mo / Fast-Forward Playback Speed Pill (`1×` / `0.5×` / `0.25×` / `2×`):** Inspect fast 120Hz motion in slow-motion directly from the Timeline transport cluster without altering project FPS or duration.
+- **Direct-Draggable Cubic Bezier Easing Editor (`EasingPickerDialog`) & 3-Pass Onion Skinning.**
+- **Universal Guided Tour Flag (`StudioTourService`):** Single persisted `hasCompletedGuidedTour` flag with dedicated replay buttons in the Dashboard and Editor.
+- **Lottielab / Rive Split-Screen Export Studio (`ExportStudioDialog`):** Live animated preview stage (`Dark`, `Light`, `Checkerboard`) alongside a monospace code inspector for **Lottie JSON**, **Vector SVG 1.1**, and **High-Res PNG (1x/2x/4x)**.
 
 ---
 
@@ -65,19 +54,19 @@ SVG Builder bridges the gap between **Linearity Move / Curve** and **Rive / Lott
 ```mermaid
 flowchart TD
     subgraph UI ["Presentation Layer (Flutter - 120Hz GlassPod Islands)"]
-        SPLASH["SplashScreen & IntroEngineScreen (Live 120Hz Vector Choreography)"]
-        HOME["HomeScreen (Template Shelf, Project Grid, Universal Tour Replay)"]
-        SCREEN["EditorScreen (Full-Bleed Canvas + Floating Glass Islands)"]
-        CANVAS["CanvasView (Stylus Listener, Stabilizer HUD, 120Hz Telemetry HUD)"]
+        SPLASH["SplashScreen (3.2s Boot Progress, Real Pre-Warming, Hero Morph)"]
+        HOME["HomeScreen (Left Workspace Rail, Hero Row, Batch Select, Templates)"]
+        SCREEN["EditorScreen (Full-Bleed Canvas, Focus Mode, StylusSliderPod)"]
+        CANVAS["CanvasView (Stylus/Touch, Eyedropper Loupe, Minimap, Transform HUD)"]
         SIDEBAR["RightSidebar (Floating Smoked-Glass Inspector & Layers Pod)"]
-        PROPS["PropertiesPanel (Bento Section Cards, Scrubbers, 1-Tap Swatches)"]
-        TIMELINE["TimelineView (Virtualized Dope-Sheet, Auto-Key, Easing Bar)"]
+        PROPS["PropertiesPanel (Bento Cards, Scrubbers, Document Colors)"]
+        TIMELINE["TimelineView (Virtualized Dope-Sheet, Speed Pill, Easing Bar)"]
         EXPORT["ExportStudioDialog (Split-Screen Live Preview & Code Inspector)"]
         TOUR["InteractiveTutorialOverlay (6-Step Coach Pill)"]
     end
 
     subgraph State ["State, Isolates & Universal Services"]
-        CTRL["EditorController (Tool State, O(1) Eval Cache, Playhead Isolation)"]
+        CTRL["EditorController (Tools, Outline/Constrain/Speed, O(1) Eval Cache)"]
         TOURSVC["StudioTourService (Single Universal hasCompletedGuidedTour Flag)"]
         ISOLATE["ComputeIsolateService (Background Curve Fit, JSON/Lottie/SVG Compile)"]
         FILES["FileStorageService (file_picker, PNG Supersampling, share_plus)"]
@@ -85,8 +74,9 @@ flowchart TD
     end
 
     subgraph Render ["Rendering Layer (Zero-saveLayer Vulkan Pipeline)"]
-        DPAINTER["DocumentPainter (Scene Graph, Direct Alpha Modulation, Onion Skin)"]
-        OPAINTER["SelectionOverlayPainter (Screen-Space Gizmos, Motion Trajectory Curves)"]
+        DPAINTER["DocumentPainter (Scene Graph, Outline X-Ray, Onion Skin)"]
+        OPAINTER["SelectionOverlayPainter (Screen-Space Gizmos, Motion Paths)"]
+        RULERS["CanvasRulersPainter & InfiniteDotVoidPainter"]
         SPAINTER["ActiveStrokePainter (120Hz Live Stylus Inking Layer)"]
         ADAPT["render_adapters.dart (Expando<ui.Path> O(1) Native Path Cache)"]
     end
@@ -99,7 +89,7 @@ flowchart TD
         IO["SVG 1.1 Parser/Exporter, Bodymovin LottieExporter & ProjectFormat JSON"]
     end
 
-    SPLASH --> HOME
+    SPLASH -->|"Preloaded Projects + Hero"| HOME
     HOME --> SCREEN
     HOME --> TOURSVC
     SCREEN --> CANVAS
@@ -119,6 +109,7 @@ flowchart TD
     CTRL --> ANIM
     CTRL --> DPAINTER
     CTRL --> OPAINTER
+    CTRL --> RULERS
     CTRL --> SPAINTER
     CTRL --> FILES
     CTRL --> DB
@@ -146,7 +137,8 @@ lib/
 │   ├── model/                               # Document, Node hierarchy, RgbaColor, ShapeStyle
 │   └── util/                                # Number formatting & SVG attribute parsers
 ├── render/
-│   ├── document_painter.dart                # Scene graph painter (direct alpha modulation, onion skinning)
+│   ├── canvas_rulers_painter.dart           # Screen-space coordinate rulers & infinite dot-matrix void
+│   ├── document_painter.dart                # Scene graph painter (direct alpha, Outline X-Ray, onion skin)
 │   ├── render_adapters.dart                 # Expando<ui.Path> O(1) native path cache & Paint adapters
 │   ├── selection_overlay_painter.dart       # Screen-space selection gizmos, Bezier tangents, motion paths
 │   └── stroke_renderer.dart                 # perfect_freehand outline generator & 120Hz live stroke painter
@@ -158,29 +150,33 @@ lib/
 │   └── studio_tour_service.dart             # Single universal Guided Tour flag (hasCompletedGuidedTour)
 ├── ui/
 │   ├── theme/
-│   │   └── studio_theme.dart                # Carbon Graphite + Electric Indigo + Coral-Rose + Glass tokens
+│   │   └── studio_theme.dart                # Carbon Graphite + Indigo + Coral-Rose + Typography/Spacing tokens
 │   ├── tutorial/
 │   │   ├── interactive_tutorial_controller.dart # 6-step reactive guided tour state machine
 │   │   └── interactive_tutorial_overlay.dart    # Floating smoked-glass coach pill
 │   ├── widgets/
+│   │   ├── canvas_navigator_minimap.dart    # Zoomed-in (>= 140%) draggable Navigator Minimap
 │   │   ├── glass_pod.dart                   # 120Hz-safe Dark Smoked Glassmorphism container
-│   │   └── scrubbable_number_input.dart     # Drag-to-scrub numeric capsule with prefix pill badge
-│   ├── canvas_view.dart                     # Full-bleed canvas, stylus/touch gestures, floating HUD pills
-│   ├── color_picker_dialog.dart             # HSV wheel, hex input & document palette picker
-│   ├── easing_picker_dialog.dart            # Interactive 2D cubic-bezier curve editor
-│   ├── editor_controller.dart               # Central workspace, animation & O(1) frame cache controller
-│   ├── editor_screen.dart                   # Full-bleed canvas workspace with floating GlassPod islands
-│   ├── editor_shortcuts.dart                # Keyboard shortcuts & intent actions
+│   │   ├── scrubbable_number_input.dart     # Drag-to-scrub numeric capsule with prefix pill badge
+│   │   ├── studio_feedback.dart             # Floating smoked-glass StudioToast & StudioHaptics
+│   │   ├── studio_icons.dart                # 32 custom pure-vector studio glyphs
+│   │   ├── studio_loaders.dart              # StudioShimmer, StudioVectorSpinner & Skeletonizers
+│   │   └── stylus_slider_pod.dart           # Procreate-style vertical Brush Size & Opacity thumb sliders
+│   ├── canvas_view.dart                     # Full-bleed canvas, Eyedropper loupe, Transform HUD, Minimap
+│   ├── color_picker_dialog.dart             # 2D HSV Color Studio square, hex input & swatches
+│   ├── easing_picker_dialog.dart            # Direct-draggable P1/P2 cubic-bezier curve editor
+│   ├── editor_controller.dart               # Central workspace, animation, speed & O(1) frame cache
+│   ├── editor_screen.dart                   # Full-bleed workspace, Focus Mode & floating GlassPod islands
+│   ├── editor_shortcuts.dart                # Keyboard shortcuts & intent actions (incl. Tab, I)
 │   ├── export_studio_dialog.dart            # Split-screen live preview & code handoff modal
-│   ├── home_screen.dart                     # Editorial project browser, template shelf & tour replay
-│   ├── intro_engine_screen.dart             # Real-time 120Hz vector choreography showcase
+│   ├── home_screen.dart                     # Left Workspace Rail, Hero row, Batch Select & Templates Gallery
 │   ├── layers_panel.dart                    # Reorderable rounded glass layer pill hierarchy
-│   ├── onboarding_guide_dialog.dart         # S Pen & multi-touch gesture guide dialog
-│   ├── properties_panel.dart                # Visual Bento section cards, sliders & 1-tap swatches
+│   ├── onboarding_guide_dialog.dart         # Two-pane smoked-glass Gestures & Shortcuts Field Guide
+│   ├── properties_panel.dart                # Visual Bento section cards, sliders & Document Colors
 │   ├── right_sidebar.dart                   # Floating smoked-glass Inspector / Layers pod
-│   ├── splash_screen.dart                   # Animated stage-2 vector emblem & boot diagnostics
+│   ├── splash_screen.dart                   # 3.2s progress bar, pre-warming, Hero morph & Bezier orbit
 │   ├── timeline_settings_dialog.dart        # Duration, FPS, loop & frame-snap configuration
-│   ├── timeline_view.dart                   # Virtualized multi-track dope-sheet & easing preset bar
+│   ├── timeline_view.dart                   # Virtualized dope-sheet, Playback Speed pill & easing bar
 │   └── transform_handles.dart               # Bounding box scale & rotation handle math
 └── main.dart                                # App entrypoint with global crash protection
 ```
@@ -191,17 +187,20 @@ lib/
 
 | Input / Shortcut | Action |
 |---|---|
-| **Two-Finger Tap** or `Ctrl/Cmd + Z` | Undo last action |
-| **Three-Finger Tap** or `Ctrl/Cmd + Y` | Redo last action |
+| **Two-Finger Tap** or `Ctrl/Cmd + Z` | Undo last action (with haptic + floating glass toast) |
+| **Three-Finger Tap** or `Ctrl/Cmd + Y` | Redo last action (with haptic + floating glass toast) |
 | **Two-Finger Drag / Pinch** | Pan & focal-point zoom (`10% – 1000%`) |
 | **S Pen Inverted Tip / Side Button** | Instant Vector Stroke Eraser |
+| **Left Vertical Sliders (Pen/Eraser)** | Thumb-scrub Brush Size (`1–48px`) & Opacity (`10–100%`) |
 | **Long-Press on Selected Object** | Floating Context Menu (Duplicate, Group, Z-Order, Delete) |
-| **Horizontal Drag on `X/Y/W/H/R/Op` Pill** | 120Hz continuous numeric scrubbing |
-| **Vertical Drag on Left Dock Color Orb** | Live brush size scrubbing (`1px – 64px`) |
-| `V` / `A` / `P` / `E` | Select (`V`), Node Edit (`A`), Pen (`P`), Eraser (`E`) |
+| **Long-Press Project Card (Dashboard)** | Enter Gallery Batch Multi-Select Mode |
+| `Tab` (or Fullscreen Icon) | Toggle Zen / Focus Canvas Mode |
+| `V` / `N` / `P` / `E` / `I` | Select (`V`), Node Edit (`N`), Pen (`P`), Eraser (`E`), Eyedropper (`I`) |
 | `R` / `O` / `T` | Rectangle (`R`), Ellipse (`O`), Text (`T`) |
-| `Ctrl/Cmd + C` / `X` / `V` / `D` | Copy, Cut, Paste (`+20px` offset), Duplicate |
-| `Ctrl/Cmd + G` | Group selected elements |
+| `LOCK` Chip (Canvas HUD) | Constrain `1:1` squares/circles, uniform scale & `15°` rotation snaps |
+| `Grid 4×4` Icon (Canvas HUD) | Toggle Wireframe / X-Ray Outline View Mode |
+| `1×` Pill (Timeline Transport) | Cycle Playback Speed (`1×` / `0.5×` / `0.25×` / `2×`) |
+| `Ctrl/Cmd + C` / `V` / `D` / `G` / `S` | Copy, Paste, Duplicate, Group, Save |
 | `Delete` / `Backspace` | Delete selected element(s) |
 | `Arrow Keys` (`+ Shift`) | Nudge selection by `1px` (`10px` with Shift) |
 
@@ -209,24 +208,20 @@ lib/
 
 ## Testing, Benchmarks & Quality Assurance
 
-The codebase passes **`dart analyze --fatal-infos` with 0 issues** and includes **106 automated unit, widget, golden, and 120Hz performance stress tests**:
+The codebase passes **`dart analyze --fatal-infos` with 0 issues** and includes **111 automated unit, widget, golden, and 120Hz performance stress tests**:
 
 - **Core Geometry, Scene Graph & Serialization (`test/core/core_test.dart`):** Vec2, Matrix2D, Bounds, Transform2D pivot stability, PathData SVG `d` parsing, command coalescing, track interpolation, SVG 1.1 & `.svgb` round-tripping.
-- **Intro Engine, Competitor UX & Universal Guided Tour Flag (`test/core/intro_and_tutorial_test.dart`):**
-  - Verifies hollow stroke-only interior hit-testing, `SampleProjectsCatalog` templates, `StarPolygon`, `ConvertToPath`, `SimplifyPath`, `WorkspaceMode`, Rive `Auto-Key` with `0.0s` rest-pose pinning, all 6 steps of `InteractiveTutorialController`, and the single universal `StudioTourService.instance.hasCompletedGuidedTour` lifecycle (first-time auto-start, completion/dismissal persistence, and dedicated button replay).
+- **Competitor UX & Universal Guided Tour Flag (`test/core/intro_and_tutorial_test.dart`):** Verifies hollow stroke-only interior hit-testing, `SampleProjectsCatalog` templates, `StarPolygon`, `ConvertToPath`, `SimplifyPath`, `WorkspaceMode`, Rive `Auto-Key` with `0.0s` rest-pose pinning, all 6 steps of `InteractiveTutorialController`, and the single universal `StudioTourService.instance.hasCompletedGuidedTour` lifecycle.
 - **120Hz Stress & Complex Vector Rig Benchmarks (`test/core/stress_benchmark_test.dart`):**
-  - **250-Node / 1,250-Track 120Hz Playback:** Average total frame time (Evaluation + Canvas Paint + Motion Trajectory Overlay) = **`2.31 ms`** (`< 8.33 ms` 120Hz budget, **433 FPS** theoretical headroom).
-  - **120Hz Interactive Transform Drag + Smart Guides:** **`0.112 ms / tick`** with `0` intermediate global widget rebuilds.
-  - **Spatial Hit-Testing & Full-Stage Marquee (250 Nodes):** **`1.01 ms`** per hit-test.
-  - **500-Sample S Pen Curve Fitting & RDP Simplification:** **`8.10 ms`** total stroke fit latency (61% vertex reduction).
-  - **Complex Vector Rig (6,054 Bezier Segments / Frame, 18,162 Painted / Frame with 3x Onion Skinning):** Average total 3-pass frame time = **`0.93 ms`** (`P95 = 2.07 ms`).
-  - **120Hz Direct Bezier Node Editing (193 Handles + 128 Tangent Arms):** **`0.55 ms / tick`**.
-  - **3-Level Nested Rig Auto-Key Drag & Lottie/SVG Compilation:** **`0.14 ms / tick`** drag latency; compiles `2.37 MB` Lottie JSON in `79 ms` and `163 KB` SVG 1.1 XML in `58 ms`.
-- **Pro Studio Isolate & Audit Suite (`test/core/pro_studio_isolate_and_audit_test.dart`), Sprints S1–S6 (`test/core/sprint_s1_test.dart` .. `sprint_s6_test.dart`), Phase 6–8 (`phase6_7_test.dart`, `phase8_crdt_test.dart`), and Widget Smoke Tests (`test/widget_test.dart`).**
+  - **250-Node / 1,250-Track 120Hz Playback:** Average total frame time = **`2.3–4.2 ms`** (`< 8.33 ms` 120Hz budget).
+  - **120Hz Interactive Transform Drag + Smart Guides:** **`~0.11–0.18 ms / tick`** with `0` intermediate global widget rebuilds.
+  - **Complex Vector Rig (6,054 Bezier Segments / Frame, 18,162 Painted / Frame with 3x Onion Skinning):** Average total 3-pass frame time = **`0.81–1.90 ms`**.
+  - **120Hz Direct Bezier Node Editing (193 Handles + 128 Tangent Arms):** **`0.54 ms / tick`**.
+- **UI & Widget Suite (`test/widget_test.dart`):** Verifies Splash → Home layout (zero overflow), all 32 custom `StudioIcon` glyphs, `ColorPickerDialog` & `EasingPickerDialog`, `StudioProjectGridSkeleton` & `StudioVectorSpinner`, `StudioToast` overlay pill, `StylusSliderPod`, `CanvasNavigatorMinimap`, `constrainProportions`, `extractDocumentColors()`, and `playbackSpeed`.
 
 Run static analysis and the full test suite:
 ```powershell
-dart analyze --fatal-infos ; flutter test
+dart analyze --fatal-infos ; flutter test --concurrency=2
 ```
 
 ---
