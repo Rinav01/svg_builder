@@ -17,6 +17,7 @@ class DocumentPainter extends CustomPainter {
     this.showGrid = false,
     this.documentTitle = '',
     this.drawSelectionHandles = true,
+    this.outlineViewMode = false,
     this.onionPrevDocument,
     this.onionNextDocument,
   });
@@ -30,6 +31,7 @@ class DocumentPainter extends CustomPainter {
   final bool showGrid;
   final String documentTitle;
   final bool drawSelectionHandles;
+  final bool outlineViewMode;
   final Document? onionPrevDocument;
   final Document? onionNextDocument;
 
@@ -190,14 +192,24 @@ class DocumentPainter extends CustomPainter {
           uiPath.fillType = ui.PathFillType.evenOdd;
         }
 
-        final fillPaint = node.style.toFillPaint(opacity: effectiveOpacity);
-        if (fillPaint != null) {
-          canvas.drawPath(uiPath, fillPaint);
-        }
+        if (outlineViewMode) {
+          final isSel = selectedNodeIds.contains(node.id);
+          final wirePaint = Paint()
+            ..color = (isSel ? const Color(0xFFFB7185) : const Color(0xFF818CF8))
+                .withValues(alpha: (0.88 * effectiveOpacity).clamp(0.15, 1.0))
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = isSel ? 1.5 : 1.0;
+          canvas.drawPath(uiPath, wirePaint);
+        } else {
+          final fillPaint = node.style.toFillPaint(opacity: effectiveOpacity);
+          if (fillPaint != null) {
+            canvas.drawPath(uiPath, fillPaint);
+          }
 
-        final strokePaint = node.style.toStrokePaint(opacity: effectiveOpacity);
-        if (strokePaint != null) {
-          canvas.drawPath(uiPath, strokePaint);
+          final strokePaint = node.style.toStrokePaint(opacity: effectiveOpacity);
+          if (strokePaint != null) {
+            canvas.drawPath(uiPath, strokePaint);
+          }
         }
       case TextNode():
         final baseTextColor = node.fill?.toUiColor() ?? Colors.black;
@@ -412,6 +424,8 @@ class DocumentPainter extends CustomPainter {
         oldDelegate.showGrid != showGrid ||
         oldDelegate.documentTitle != documentTitle ||
         oldDelegate.drawSelectionHandles != drawSelectionHandles ||
+        oldDelegate.outlineViewMode != outlineViewMode ||
+        (outlineViewMode && oldDelegate.selectedNodeIds != selectedNodeIds) ||
         oldDelegate.onionPrevDocument != onionPrevDocument ||
         oldDelegate.onionNextDocument != onionNextDocument;
   }

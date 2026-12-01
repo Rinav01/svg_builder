@@ -272,10 +272,50 @@ class _TimelineViewState extends State<TimelineView> {
                   style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                   constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
                   onPressed: () {
+                    StudioHaptics.selection();
                     setState(() {
                       controller.loopPlayback = !controller.loopPlayback;
                     });
                   },
+                ),
+                const SizedBox(width: 2),
+                // E6: Slow-Mo / Fast-Forward Playback Speed Pill (0.25x / 0.5x / 1x / 2x)
+                Tooltip(
+                  message: 'Playback Speed (Tap to cycle 1× / 0.5× / 0.25× / 2×)',
+                  child: InkWell(
+                    onTap: () {
+                      StudioHaptics.selection();
+                      controller.cyclePlaybackSpeed();
+                    },
+                    borderRadius: BorderRadius.circular(StudioRadius.chip),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: (controller.playbackSpeed - 1.0).abs() > 0.05
+                            ? StudioTheme.accentAmber.withValues(alpha: 0.2)
+                            : StudioTheme.glassElevatedFill,
+                        borderRadius: BorderRadius.circular(StudioRadius.chip),
+                        border: Border.all(
+                          color: (controller.playbackSpeed - 1.0).abs() > 0.05
+                              ? StudioTheme.accentAmberBright.withValues(alpha: 0.65)
+                              : StudioTheme.glassRimSubtle,
+                          width: 0.8,
+                        ),
+                      ),
+                      child: Text(
+                        controller.playbackSpeed == controller.playbackSpeed.roundToDouble()
+                            ? '${controller.playbackSpeed.toInt()}×'
+                            : '${controller.playbackSpeed}×',
+                        style: StudioText.monoSmall.copyWith(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: (controller.playbackSpeed - 1.0).abs() > 0.05
+                              ? StudioTheme.accentAmberBright
+                              : StudioTheme.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ),

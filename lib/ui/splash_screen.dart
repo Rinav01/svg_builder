@@ -1,5 +1,9 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../render/canvas_rulers_painter.dart';
+import '../services/compute_isolate_service.dart';
+import '../services/database/database.dart';
+import '../services/studio_tour_service.dart';
 import 'home_screen.dart';
 import 'theme/studio_theme.dart';
 import 'widgets/glass_pod.dart';
@@ -8,8 +12,8 @@ import 'widgets/glass_pod.dart';
 ///
 /// Seamlessly picks up from the Native Android Vector Launch Drawable (`splash_vector_logo.xml`)
 /// with matching Carbon Graphite / Electric Indigo / Coral-Rose geometry, dot-matrix studio void,
-/// smoked-glass emblem plinth, and a smooth 3.2-second gradient boot progress bar before
-/// entering [HomeScreen].
+/// smoked-glass emblem plinth, real background project/thumbnail pre-warming, and a smooth
+/// 3.2-second gradient boot progress bar before morphing into [HomeScreen].
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -20,6 +24,12 @@ class SplashScreen extends StatefulWidget {
 class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   bool _hasNavigated = false;
+
+  // Real studio pre-warming state (eliminates post-splash skeleton flash)
+  AppDatabase? _prewarmedDb;
+  bool _handedOffDatabase = false;
+  List<Project>? _preloadedProjects;
+  Map<String, DocumentMetadataSummary>? _preloadedSummaries;
 
   static const List<String> _bootStages = [
     'MOUNTING PURE DART VECTOR SCENE GRAPH...',
@@ -41,17 +51,59 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
         }
       })
       ..forward();
+
+    _prewarmStudio();
+  }
+
+  Future<void> _prewarmStudio() async {
+    try {
+      await StudioTourService.instance.init();
+      final db = AppDatabase();
+      _prewarmedDb = db;
+      final list = await db.getAllProjects();
+      if (!mounted || _hasNavigated) return;
+      final rawMap = <String, String>{
+        for (final p in list) p.id: p.jsonContent,
+      };
+      final summaries = await ComputeIsolateService.decodeProjectSummariesAsync(rawMap);
+      if (!mounted || _hasNavigated) return;
+      _preloadedProjects = list;
+      _preloadedSummaries = summaries;
+    } catch (_) {
+      // Gracefully fall back to HomeScreen's own loader (e.g. in headless widget tests).
+    }
   }
 
   void _navigateToDashboard() {
     if (!mounted || _hasNavigated) return;
     _hasNavigated = true;
+
+    final db = _prewarmedDb;
+    if (db != null) {
+      _handedOffDatabase = true;
+    }
+
     Navigator.of(context).pushReplacement(
       PageRouteBuilder<void>(
-        transitionDuration: const Duration(milliseconds: 450),
-        pageBuilder: (context, animation, secondaryAnimation) => const HomeScreen(),
+        transitionDuration: const Duration(milliseconds: 480),
+        pageBuilder: (context, animation, secondaryAnimation) => HomeScreen(
+          database: db,
+          ownsDatabase: db != null,
+          preloadedProjects: _preloadedProjects,
+          preloadedSummaries: _preloadedSummaries,
+        ),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          return FadeTransition(opacity: animation, child: child);
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+          );
+          return FadeTransition(
+            opacity: curved,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.97, end: 1.0).animate(curved),
+              child: child,
+            ),
+          );
         },
       ),
     );
@@ -60,6 +112,9 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   @override
   void dispose() {
     _controller.dispose();
+    if (!_handedOffDatabase) {
+      _prewarmedDb?.close();
+    }
     super.dispose();
   }
 
@@ -103,7 +158,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
             ),
           ),
 
-          // 3. Center Emblem Plinth, Wordmark & Smooth Progress Bar Island
+          // 3. Center Emblem Plinth, Ambient Orbit, Wordmark & Smooth Progress Bar Island
           SafeArea(
             child: AnimatedBuilder(
               animation: _controller,
@@ -119,22 +174,77 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                 return Stack(
                   fit: StackFit.expand,
                   children: [
+                    // Subtle Top-Left Engine Telemetry Chip
+                    Positioned(
+                      top: 16,
+                      left: 20,
+                      child: Opacity(
+                        opacity: emblemProgress * 0.85,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: StudioTheme.glassRecessedFill,
+                            borderRadius: BorderRadius.circular(StudioRadius.pill),
+                            border: Border.all(color: StudioTheme.glassRimSubtle, width: 0.8),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 6,
+                                height: 6,
+                                decoration: const BoxDecoration(
+                                  color: StudioTheme.successEmerald,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 7),
+                              Text(
+                                'SVG BUILDER PRO · v2.0 · 120HZ IMPELLER',
+                                style: StudioText.monoSmall.copyWith(
+                                  color: StudioTheme.textSecondary,
+                                  fontSize: 9.5,
+                                  letterSpacing: 0.8,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+
                     Center(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          // Smoked-Glass Floating Emblem Plinth
-                          GlassPod(
-                            width: 148,
-                            height: 148,
-                            borderRadius: 32,
-                            enableBlur: false,
-                            tintColor: StudioTheme.glassIndigoTint,
-                            child: CustomPaint(
-                              painter: _SplashEmblemPainter(progress: emblemProgress),
+                          // Ambient Bezier Orbit + Hero Smoked-Glass Floating Emblem Plinth
+                          SizedBox(
+                            width: 216,
+                            height: 216,
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                CustomPaint(
+                                  size: const Size(216, 216),
+                                  painter: _SplashOrbitPainter(progress: rawProgress),
+                                ),
+                                Hero(
+                                  tag: 'studio_brand_mark',
+                                  child: GlassPod(
+                                    width: 148,
+                                    height: 148,
+                                    borderRadius: 32,
+                                    enableBlur: false,
+                                    tintColor: StudioTheme.glassIndigoTint,
+                                    child: CustomPaint(
+                                      painter: _SplashEmblemPainter(progress: emblemProgress),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          const SizedBox(height: 28),
+                          const SizedBox(height: 16),
                           // Studio Wordmark
                           Opacity(
                             opacity: emblemProgress,
@@ -272,7 +382,8 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                                 // Custom Glowing Gradient Progress Bar
                                 LayoutBuilder(
                                   builder: (context, constraints) {
-                                    final fillWidth = (constraints.maxWidth * barProgress).clamp(0.0, constraints.maxWidth);
+                                    final fillWidth = (constraints.maxWidth * barProgress)
+                                        .clamp(0.0, constraints.maxWidth);
                                     return Container(
                                       height: 6,
                                       decoration: BoxDecoration(
@@ -318,6 +429,75 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
       ),
     );
   }
+}
+
+/// Subtle ambient vector orbit ring + orbiting Bezier node markers around the splash plinth.
+class _SplashOrbitPainter extends CustomPainter {
+  const _SplashOrbitPainter({required this.progress});
+
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.width * 0.47;
+
+    // Subtle concentric guide ring
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..color = StudioTheme.accentCyan.withValues(alpha: 0.14)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.0,
+    );
+
+    // Sweeping Electric Indigo arc
+    final startAngle = -math.pi / 2 + (progress * math.pi * 1.4);
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: radius),
+      startAngle,
+      math.pi * 0.42,
+      false,
+      Paint()
+        ..color = StudioTheme.accentCyanBright.withValues(alpha: 0.55)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6
+        ..strokeCap = StrokeCap.round,
+    );
+
+    // Orbiting vector anchor dot & opposing coral keyframe diamond
+    final p1 = Offset(
+      center.dx + radius * math.cos(startAngle + math.pi * 0.42),
+      center.dy + radius * math.sin(startAngle + math.pi * 0.42),
+    );
+    canvas.drawCircle(p1, 3.6, Paint()..color = StudioTheme.textPrimary);
+    canvas.drawCircle(
+      p1,
+      3.6,
+      Paint()
+        ..color = StudioTheme.accentCyan
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4,
+    );
+
+    final oppAngle = startAngle + math.pi;
+    final p2 = Offset(
+      center.dx + radius * math.cos(oppAngle),
+      center.dy + radius * math.sin(oppAngle),
+    );
+    final diamond = Path()
+      ..moveTo(p2.dx, p2.dy - 4.2)
+      ..lineTo(p2.dx + 4.2, p2.dy)
+      ..lineTo(p2.dx, p2.dy + 4.2)
+      ..lineTo(p2.dx - 4.2, p2.dy)
+      ..close();
+    canvas.drawPath(diamond, Paint()..color = StudioTheme.accentAmberBright);
+  }
+
+  @override
+  bool shouldRepaint(covariant _SplashOrbitPainter oldDelegate) =>
+      oldDelegate.progress != progress;
 }
 
 class _SplashEmblemPainter extends CustomPainter {

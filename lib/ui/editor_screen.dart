@@ -23,6 +23,7 @@ import 'tutorial/interactive_tutorial_overlay.dart';
 import 'widgets/glass_pod.dart';
 import 'widgets/studio_feedback.dart';
 import 'widgets/studio_icons.dart';
+import 'widgets/stylus_slider_pod.dart';
 
 class EditorScreen extends StatefulWidget {
   const EditorScreen({
@@ -540,6 +541,7 @@ class _EditorScreenState extends State<EditorScreen>
                 EditorTool.ellipse,
                 EditorTool.text,
                 EditorTool.star,
+                EditorTool.eyedropper,
               ];
               if (intent.toolIndex >= 0 && intent.toolIndex < tools.length) {
                 _controller.currentTool = tools[intent.toolIndex];
@@ -713,6 +715,19 @@ class _EditorScreenState extends State<EditorScreen>
                                 visible: !_isFocusMode,
                                 hiddenOffset: const Offset(-1.2, 0),
                                 child: _buildToolPalette(),
+                              ),
+                            ),
+
+                            // 4b. Procreate-Style Vertical Brush Size & Opacity Thumb Sliders (E2)
+                            Positioned(
+                              top: 132 + rulerPad,
+                              left: 12 + rulerPad + StudioSize.toolDockWidth + 10,
+                              child: _animatedChromePod(
+                                visible: !_isFocusMode &&
+                                    (_controller.currentTool == EditorTool.pen ||
+                                        _controller.currentTool == EditorTool.eraser),
+                                hiddenOffset: const Offset(-0.6, 0),
+                                child: StylusSliderPod(controller: _controller),
                               ),
                             ),
 
@@ -1428,6 +1443,7 @@ class _EditorScreenState extends State<EditorScreen>
                 _horizontalToolTile(Icons.circle_outlined, 'Ellipse', EditorTool.ellipse),
                 _horizontalToolTile(Icons.star_border_rounded, 'Star', EditorTool.star),
                 _horizontalToolTile(Icons.title, 'Text', EditorTool.text),
+                _horizontalToolTile(Icons.colorize_rounded, 'Pick', EditorTool.eyedropper),
                 const VerticalDivider(color: StudioTheme.obsidianBorder, width: 16, indent: 6, endIndent: 6),
                 IconButton(
                   icon: Icon(
@@ -1549,6 +1565,38 @@ class _EditorScreenState extends State<EditorScreen>
                         icon: StudioIconType.text,
                         tool: EditorTool.text,
                         tooltip: 'Text (T)',
+                      ),
+                      // Eyedropper Color Sampler (I)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 3),
+                        child: Tooltip(
+                          message: 'Eyedropper Color Sampler (I)',
+                          child: InkWell(
+                            onTap: () {
+                              StudioHaptics.selection();
+                              _controller.currentTool = EditorTool.eyedropper;
+                            },
+                            borderRadius: BorderRadius.circular(StudioRadius.control),
+                            child: Container(
+                              width: 42,
+                              height: 42,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: _controller.currentTool == EditorTool.eyedropper
+                                    ? StudioTheme.accentCyan
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(StudioRadius.control),
+                              ),
+                              child: Icon(
+                                Icons.colorize_rounded,
+                                size: 19,
+                                color: _controller.currentTool == EditorTool.eyedropper
+                                    ? StudioTheme.textPrimary
+                                    : StudioTheme.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                     ],
                   ),

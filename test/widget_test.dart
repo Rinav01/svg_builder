@@ -4,10 +4,13 @@ import 'package:svg_builder/core/core.dart';
 import 'package:svg_builder/main.dart';
 import 'package:svg_builder/ui/color_picker_dialog.dart';
 import 'package:svg_builder/ui/easing_picker_dialog.dart';
+import 'package:svg_builder/ui/editor_controller.dart';
 import 'package:svg_builder/ui/theme/studio_theme.dart';
+import 'package:svg_builder/ui/widgets/canvas_navigator_minimap.dart';
 import 'package:svg_builder/ui/widgets/studio_feedback.dart';
 import 'package:svg_builder/ui/widgets/studio_icons.dart';
 import 'package:svg_builder/ui/widgets/studio_loaders.dart';
+import 'package:svg_builder/ui/widgets/stylus_slider_pod.dart';
 
 void main() {
   testWidgets('App loads editor screen', (WidgetTester tester) async {
@@ -145,5 +148,60 @@ void main() {
     expect(actionTapped, isTrue);
     expect(find.text('Exported SVG to /studio/logo.svg'), findsNothing);
     StudioToast.dismiss();
+  });
+
+  testWidgets('Phase 2 Editor upgrades: StylusSliderPod, NavigatorMinimap, Constrain & Speed', (WidgetTester tester) async {
+    final doc = SampleProjectsCatalog.buildGuidedTutorialStarterDocument();
+    final ctrl = EditorController(doc);
+    addTearDown(ctrl.dispose);
+
+    // 1. Document colors extraction
+    final docColors = ctrl.extractDocumentColors();
+    expect(docColors, isNotEmpty);
+
+    // 2. Playback speed cycling (1.0 -> 0.5 -> 0.25 -> 2.0 -> 1.0)
+    expect(ctrl.playbackSpeed, 1.0);
+    ctrl.cyclePlaybackSpeed();
+    expect(ctrl.playbackSpeed, 0.5);
+    ctrl.cyclePlaybackSpeed();
+    expect(ctrl.playbackSpeed, 0.25);
+    ctrl.cyclePlaybackSpeed();
+    expect(ctrl.playbackSpeed, 2.0);
+
+    // 3. 1:1 Constrain proportions locks shape drag to square
+    ctrl.toggleConstrainProportions();
+    expect(ctrl.constrainProportions, isTrue);
+    ctrl.beginShape(const Vec2(100, 100));
+    ctrl.updateShape(const Vec2(220, 140));
+    expect(ctrl.shapeDragCurrent!.x - 100, closeTo(120, 1e-6));
+    expect(ctrl.shapeDragCurrent!.y - 100, closeTo(120, 1e-6));
+
+    // 4. StylusSliderPod & CanvasNavigatorMinimap render cleanly
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: StudioTheme.darkTheme,
+        home: Scaffold(
+          body: Row(
+            children: [
+              StylusSliderPod(controller: ctrl),
+              const SizedBox(width: 16),
+              CanvasNavigatorMinimap(
+                document: doc,
+                viewportSize: const Size(1280, 800),
+                viewportOffset: const Offset(-200, -150),
+                viewportScale: 2.0,
+                onPanToDocCenter: (_) {},
+                onDismiss: () {},
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(StylusSliderPod), findsOneWidget);
+    expect(find.byType(CanvasNavigatorMinimap), findsOneWidget);
+    expect(find.text('NAVIGATOR'), findsOneWidget);
+    expect(find.text('200%'), findsOneWidget);
   });
 }

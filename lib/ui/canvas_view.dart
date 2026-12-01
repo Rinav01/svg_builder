@@ -11,6 +11,7 @@ import '../render/stroke_renderer.dart';
 import 'editor_controller.dart';
 import 'theme/studio_theme.dart';
 import 'transform_handles.dart';
+import 'widgets/canvas_navigator_minimap.dart';
 import 'widgets/glass_pod.dart';
 import 'widgets/studio_feedback.dart';
 
@@ -38,6 +39,13 @@ class _CanvasViewState extends State<CanvasView> {
 
   // Live 120Hz-safe transform readout badge (X/Y, W×H, Rotation°) updated without setState
   final ValueNotifier<String?> _transformHudNotifier = ValueNotifier<String?>(null);
+
+  // Live Eyedropper magnified color-sampling loupe (zero full-tree rebuilds)
+  final ValueNotifier<({Offset pos, RgbaColor color})?> _eyedropperLoupeNotifier =
+      ValueNotifier<({Offset pos, RgbaColor color})?>(null);
+
+  // Allows temporarily dismissing the zoomed-in Navigator Minimap until next zoom cycle
+  bool _minimapDismissed = false;
 
   @override
   void initState() {
@@ -165,7 +173,52 @@ class _CanvasViewState extends State<CanvasView> {
   void dispose() {
     _longPressTimer?.cancel();
     _transformHudNotifier.dispose();
+    _eyedropperLoupeNotifier.dispose();
     super.dispose();
+  }
+
+  void _updateEyedropperSample(Offset globalPos, Vec2 docPoint) {
+    final sampled = widget.controller.sampleColorAt(
+      docPoint,
+      strokeTolerance: 12.0 / _viewportScale,
+    );
+    if (sampled == null) return;
+    final renderBox = context.findRenderObject() as RenderBox?;
+    final local = renderBox != null ? renderBox.globalToLocal(globalPos) : globalPos;
+    _eyedropperLoupeNotifier.value = (pos: local, color: sampled);
+  }
+
+  void _commitEyedropperSample() {
+    final sample = _eyedropperLoupeNotifier.value;
+    _eyedropperLoupeNotifier.value = null;
+    if (sample == null) return;
+    final color = sample.color;
+    widget.controller.primaryColor = color;
+    for (final id in widget.controller.selectedNodeIds) {
+      final node = widget.controller.document.findById(id);
+      if (node is ShapeNode) {
+        widget.controller.updateNode(
+          id,
+          (n) => (n as ShapeNode).withStyle(n.style.copyWith(fill: color)),
+          label: 'Sample Fill Color',
+        );
+      } else if (node is TextNode) {
+        widget.controller.updateNode(
+          id,
+          (n) => (n as TextNode).copyWith(fill: color),
+          label: 'Sample Text Color',
+        );
+      }
+    }
+    StudioHaptics.impact();
+    StudioToast.show(
+      context,
+      'Sampled ${color.toHexRgb().toUpperCase()}',
+      tone: StudioToastTone.info,
+      icon: Icons.colorize_rounded,
+      duration: const Duration(milliseconds: 1400),
+    );
+    widget.controller.currentTool = widget.controller.previousTool;
   }
 
   Vec2 _toDocCoords(Offset globalOffset) {
@@ -266,6 +319,8 @@ class _CanvasViewState extends State<CanvasView> {
           _handleSelectionDown(docPoint, globalPos: event.position);
         case EditorTool.nodeEdit:
           _handleNodeEditDown(docPoint);
+        case EditorTool.eyedropper:
+          _updateEyedropperSample(event.position, docPoint);
       }
     }
   }
@@ -351,6 +406,8 @@ class _CanvasViewState extends State<CanvasView> {
         if (_isDraggingPathNode) {
           _updatePathNodeDrag(docPoint);
         }
+      case EditorTool.eyedropper:
+        _updateEyedropperSample(event.position, docPoint);
     }
   }
 
@@ -505,6 +562,8 @@ class _CanvasViewState extends State<CanvasView> {
           widget.controller.endPathNodeDrag();
           _isDraggingPathNode = false;
         }
+      case EditorTool.eyedropper:
+        _commitEyedropperSample();
     }
   }
 
@@ -777,6 +836,7 @@ class _CanvasViewState extends State<CanvasView> {
                                 showGrid: widget.controller.showGrid,
                                 documentTitle: widget.controller.documentName,
                                 drawSelectionHandles: false,
+                                outlineViewMode: widget.controller.outlineViewMode,
                                 onionPrevDocument: onion.prev,
                                 onionNextDocument: onion.next,
                               ),
@@ -872,6 +932,38 @@ class _CanvasViewState extends State<CanvasView> {
                     child: _LivePerformanceHudOverlay(controller: widget.controller),
                   ),
 
+                // 2d. Affinity/Photoshop-style Zoomed-In Navigator Minimap (`>= 140%`)
+                if (_viewportScale >= 1.4 && !_minimapDismissed)
+                  Positioned(
+                    right: widget.overlayPadding.right,
+                    top: widget.overlayPadding.top +
+                        (widget.controller.showPerformanceHud ? 104.0 : 0.0),
+                    child: LayoutBuilder(
+                      builder: (context, _) {
+                        final box = context.findRenderObject() as RenderBox?;
+                        final viewSize = box?.size ?? MediaQuery.sizeOf(context);
+                        return CanvasNavigatorMinimap(
+                          document: widget.controller.renderedDocument,
+                          viewportSize: viewSize,
+                          viewportOffset: _viewportOffset,
+                          viewportScale: _viewportScale,
+                          onPanToDocCenter: (docCenter) {
+                            setState(() {
+                              _viewportOffset = Offset(
+                                viewSize.width / 2.0 - docCenter.dx * _viewportScale,
+                                viewSize.height / 2.0 - docCenter.dy * _viewportScale,
+                              );
+                            });
+                          },
+                          onDismiss: () {
+                            StudioHaptics.selection();
+                            setState(() => _minimapDismissed = true);
+                          },
+                        );
+                      },
+                    ),
+                  ),
+
                 // 3. Shape Drag Preview Overlay
                 ListenableBuilder(
                   listenable: widget.controller.canvasRepaintNotifier,
@@ -944,6 +1036,53 @@ class _CanvasViewState extends State<CanvasView> {
                         );
                       },
                     ),
+                  ),
+                ),
+
+                // 4c. Live Eyedropper Magnified Color-Sampling Loupe
+                IgnorePointer(
+                  child: ValueListenableBuilder<({Offset pos, RgbaColor color})?>(
+                    valueListenable: _eyedropperLoupeNotifier,
+                    builder: (context, sample, _) {
+                      if (sample == null) return const SizedBox.shrink();
+                      final uiColor = Color(sample.color.value);
+                      return Stack(
+                        children: [
+                          Positioned(
+                            left: (sample.pos.dx - 44).clamp(8.0, double.infinity),
+                            top: (sample.pos.dy - 102).clamp(8.0, double.infinity),
+                            child: GlassPod(
+                              borderRadius: StudioRadius.pill,
+                              enableBlur: false,
+                              rimColor: uiColor.withValues(alpha: 0.9),
+                              padding: const EdgeInsets.fromLTRB(6, 6, 10, 6),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 24,
+                                    height: 24,
+                                    decoration: BoxDecoration(
+                                      color: uiColor,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(color: Colors.white, width: 2.0),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    sample.color.toHexRgb().toUpperCase(),
+                                    style: StudioText.monoSmall.copyWith(
+                                      color: StudioTheme.textPrimary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
                   ),
                 ),
 
@@ -1293,9 +1432,83 @@ class _CanvasViewState extends State<CanvasView> {
             },
           ),
           const VerticalDivider(color: StudioTheme.obsidianBorder, width: 10, indent: 5, endIndent: 5),
+          // E1: Wireframe / X-Ray Outline View Mode Toggle
+          Tooltip(
+            message: 'Outline X-Ray View (Wireframe)',
+            child: InkWell(
+              onTap: () {
+                StudioHaptics.selection();
+                widget.controller.toggleOutlineViewMode();
+                StudioToast.show(
+                  context,
+                  widget.controller.outlineViewMode
+                      ? 'Outline X-Ray View: ON'
+                      : 'Outline X-Ray View: OFF',
+                  tone: StudioToastTone.info,
+                  icon: Icons.grid_4x4_rounded,
+                  duration: const Duration(milliseconds: 1100),
+                );
+              },
+              borderRadius: BorderRadius.circular(4),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                decoration: BoxDecoration(
+                  color: widget.controller.outlineViewMode
+                      ? StudioTheme.accentCyanSurface
+                      : StudioTheme.obsidianElevated,
+                  borderRadius: BorderRadius.circular(4),
+                  border: widget.controller.outlineViewMode
+                      ? Border.all(color: StudioTheme.accentCyan, width: 0.8)
+                      : null,
+                ),
+                child: Icon(
+                  Icons.grid_4x4_rounded,
+                  size: 13,
+                  color: widget.controller.outlineViewMode
+                      ? StudioTheme.accentCyanBright
+                      : StudioTheme.textSecondary,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 5),
+          // E3: Touch-Modifier 1:1 Constrain / 15° Snap Toggle
+          Tooltip(
+            message: 'Constrain 1:1 Proportions & 15° Rotation Snap',
+            child: InkWell(
+              onTap: () {
+                StudioHaptics.selection();
+                widget.controller.toggleConstrainProportions();
+              },
+              borderRadius: BorderRadius.circular(4),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                decoration: BoxDecoration(
+                  color: widget.controller.constrainProportions
+                      ? StudioTheme.accentCyan
+                      : StudioTheme.obsidianElevated,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  'LOCK',
+                  style: StudioText.monoSmall.copyWith(
+                    color: widget.controller.constrainProportions
+                        ? StudioTheme.textPrimary
+                        : StudioTheme.textSecondary,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 5),
           // Touch Multi-Select Mode Toggle
           InkWell(
-            onTap: widget.controller.toggleMultiSelectMode,
+            onTap: () {
+              StudioHaptics.selection();
+              widget.controller.toggleMultiSelectMode();
+            },
             borderRadius: BorderRadius.circular(4),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
@@ -1307,13 +1520,12 @@ class _CanvasViewState extends State<CanvasView> {
               ),
               child: Text(
                 'MULTI',
-                style: TextStyle(
+                style: StudioText.monoSmall.copyWith(
                   color: widget.controller.multiSelectMode
                       ? StudioTheme.obsidianVoid
                       : StudioTheme.textSecondary,
                   fontSize: 9,
-                  fontWeight: FontWeight.w900,
-                  fontFamily: 'monospace',
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ),

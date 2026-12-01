@@ -16,6 +16,8 @@ import 'widgets/studio_loaders.dart';
 
 enum _ProjectSortMode { recent, name, oldest }
 
+enum _DashboardFilter { all, animated, staticOnly, templates }
+
 /// Studio preset artboard template for "+ New File".
 class ArtboardPreset {
   const ArtboardPreset({
@@ -39,9 +41,18 @@ class ArtboardPreset {
 /// and renders live miniature vector artboard thumbnails on both the template shelf
 /// and the project cards.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, this.database});
+  const HomeScreen({
+    super.key,
+    this.database,
+    this.ownsDatabase = false,
+    this.preloadedProjects,
+    this.preloadedSummaries,
+  });
 
   final AppDatabase? database;
+  final bool ownsDatabase;
+  final List<Project>? preloadedProjects;
+  final Map<String, DocumentMetadataSummary>? preloadedSummaries;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -52,7 +63,10 @@ class _HomeScreenState extends State<HomeScreen> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   _ProjectSortMode _sortMode = _ProjectSortMode.recent;
+  _DashboardFilter _activeFilter = _DashboardFilter.all;
   bool _isListView = false;
+  bool _isSelectionMode = false;
+  final Set<String> _selectedProjectIds = {};
   bool _isLoading = true;
   List<Project> _projects = [];
   Map<String, DocumentMetadataSummary> _summaries = {};
@@ -100,13 +114,21 @@ class _HomeScreenState extends State<HomeScreen> {
     _templatePreviewDocs = {
       for (final t in SampleProjectsCatalog.templates) t.id: t.builder(),
     };
-    _loadProjects();
+    if (widget.preloadedProjects != null) {
+      _projects = List<Project>.from(widget.preloadedProjects!);
+      _summaries = Map<String, DocumentMetadataSummary>.from(
+        widget.preloadedSummaries ?? const {},
+      );
+      _isLoading = false;
+    } else {
+      _loadProjects();
+    }
   }
 
   @override
   void dispose() {
     _searchController.dispose();
-    if (widget.database == null) {
+    if (widget.database == null || widget.ownsDatabase) {
       _database.close();
     }
     super.dispose();
@@ -525,11 +547,122 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  bool _isProjectAnimated(Project p) {
+    final doc = _summaries[p.id]?.document;
+    return doc != null && doc.animations.isNotEmpty;
+  }
+
+  void _enterSelectionMode(String initialProjectId) {
+    StudioHaptics.impact();
+    setState(() {
+      _isSelectionMode = true;
+      _selectedProjectIds.add(initialProjectId);
+    });
+  }
+
+  void _toggleProjectSelected(String projectId) {
+    StudioHaptics.selection();
+    setState(() {
+      if (_selectedProjectIds.contains(projectId)) {
+        _selectedProjectIds.remove(projectId);
+        if (_selectedProjectIds.isEmpty) {
+          _isSelectionMode = false;
+        }
+      } else {
+        _selectedProjectIds.add(projectId);
+      }
+    });
+  }
+
+  void _exitSelectionMode() {
+    StudioHaptics.selection();
+    setState(() {
+      _isSelectionMode = false;
+      _selectedProjectIds.clear();
+    });
+  }
+
+  Future<void> _batchDuplicateSelected() async {
+    final selected = _projects.where((p) => _selectedProjectIds.contains(p.id)).toList();
+    if (selected.isEmpty) return;
+    StudioHaptics.impact();
+    var ts = DateTime.now().millisecondsSinceEpoch;
+    for (final p in selected) {
+      ts++;
+      await _database.duplicateProject(p.id, 'proj_$ts', '${p.name} Copy');
+    }
+    if (mounted) {
+      StudioToast.show(
+        context,
+        'Duplicated ${selected.length} ${selected.length == 1 ? 'project' : 'projects'}',
+        tone: StudioToastTone.success,
+        icon: Icons.copy_rounded,
+      );
+    }
+    _exitSelectionMode();
+    await _loadProjects();
+  }
+
+  Future<void> _batchDeleteSelected() async {
+    final count = _selectedProjectIds.length;
+    if (count == 0) return;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: StudioTheme.obsidianElevated,
+        title: Text(
+          'Delete $count ${count == 1 ? 'Project' : 'Projects'}?',
+          style: const TextStyle(color: StudioTheme.textPrimary, fontSize: 15),
+        ),
+        content: Text(
+          'Are you sure you want to permanently delete $count selected ${count == 1 ? 'project' : 'projects'}? This cannot be undone.',
+          style: const TextStyle(color: StudioTheme.textSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel', style: TextStyle(color: StudioTheme.textSecondary)),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: StudioTheme.dangerCrimson),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete All', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+    StudioHaptics.destructive();
+    for (final id in _selectedProjectIds.toList()) {
+      await _database.deleteProject(id);
+    }
+    if (mounted) {
+      StudioToast.show(
+        context,
+        'Deleted $count ${count == 1 ? 'project' : 'projects'}',
+        tone: StudioToastTone.warning,
+        icon: Icons.delete_outline_rounded,
+      );
+    }
+    _exitSelectionMode();
+    await _loadProjects();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final animatedCount = _projects.where(_isProjectAnimated).length;
+    final staticCount = _projects.length - animatedCount;
+
     final filtered = _projects.where((p) {
-      if (_searchQuery.isEmpty) return true;
-      return p.name.toLowerCase().contains(_searchQuery.toLowerCase());
+      if (_searchQuery.isNotEmpty &&
+          !p.name.toLowerCase().contains(_searchQuery.toLowerCase())) {
+        return false;
+      }
+      return switch (_activeFilter) {
+        _DashboardFilter.animated => _isProjectAnimated(p),
+        _DashboardFilter.staticOnly => !_isProjectAnimated(p),
+        _DashboardFilter.all || _DashboardFilter.templates => true,
+      };
     }).toList();
 
     switch (_sortMode) {
@@ -572,176 +705,322 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
 
-          // 3. Dashboard Layout
+          // 3. Responsive Tablet Studio Dashboard Layout (Left Rail on >= 960dp)
           SafeArea(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Floating Smoked-Glass Top Dashboard Island Bar
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                  child: _buildFloatingDashboardHeader(),
-                ),
+            child: LayoutBuilder(
+              builder: (context, rootConstraints) {
+                final showLeftRail = rootConstraints.maxWidth >= 960;
 
-                if (_isLoading)
-                  const Expanded(
-                    child: StudioProjectGridSkeleton(),
-                  )
-                else ...[
-                  Expanded(
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        final isWide = constraints.maxWidth >= 860;
-                        final gridCols = constraints.maxWidth >= 1380
-                            ? 4
-                            : (constraints.maxWidth >= 840 ? 3 : 2);
-                        final showNewCard = _searchQuery.isEmpty && filtered.isNotEmpty;
-
-                        return CustomScrollView(
-                          physics: const BouncingScrollPhysics(
-                            parent: AlwaysScrollableScrollPhysics(),
-                          ),
-                          slivers: [
-                            // 1. Editorial Hero Row: Continue Working + Quick Start 2x2 Bento
-                            SliverToBoxAdapter(
-                              child: Padding(
-                                padding: const EdgeInsets.fromLTRB(16, 2, 16, 18),
-                                child: _buildHeroWorkspaceRow(filtered, isWide: isWide),
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (showLeftRail)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(14, 12, 0, 12),
+                              child: _buildWorkspaceSidebar(
+                                totalCount: _projects.length,
+                                animatedCount: animatedCount,
+                                staticCount: staticCount,
                               ),
                             ),
-
-                            // 2. Recent Files Section Header + Sort & View Mode Controls
-                            SliverToBoxAdapter(
-                              child: Padding(
-                                padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
-                                child: Row(
+                          Expanded(
+                            child: Stack(
+                              children: [
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
                                   children: [
-                                    const Text('Recent Files', style: StudioText.sectionHeader),
-                                    const SizedBox(width: 8),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: StudioTheme.glassElevatedFill,
-                                        borderRadius: BorderRadius.circular(StudioRadius.chip),
-                                        border: Border.all(color: StudioTheme.glassRimSubtle, width: 0.8),
+                                    // Floating Smoked-Glass Top Dashboard Island Bar
+                                    Padding(
+                                      padding: EdgeInsets.fromLTRB(
+                                        showLeftRail ? 14 : 16,
+                                        12,
+                                        16,
+                                        showLeftRail ? 10 : 8,
                                       ),
-                                      child: Text(
-                                        '${filtered.length}',
-                                        style: StudioText.monoSmall.copyWith(color: StudioTheme.textPrimary),
+                                      child: _buildFloatingDashboardHeader(
+                                        showBrand: !showLeftRail,
                                       ),
                                     ),
-                                    const Spacer(),
-                                    // Sort Segmented Pill
-                                    Container(
-                                      padding: const EdgeInsets.all(2),
-                                      decoration: BoxDecoration(
-                                        color: StudioTheme.glassRecessedFill,
-                                        borderRadius: BorderRadius.circular(StudioRadius.control),
-                                        border: Border.all(color: StudioTheme.glassRimSubtle, width: 0.8),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          _sortChip('Recent', _ProjectSortMode.recent),
-                                          _sortChip('Name', _ProjectSortMode.name),
-                                          _sortChip('Oldest', _ProjectSortMode.oldest),
-                                        ],
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    // Grid / Compact List Toggle Pill
-                                    Container(
-                                      padding: const EdgeInsets.all(2),
-                                      decoration: BoxDecoration(
-                                        color: StudioTheme.glassRecessedFill,
-                                        borderRadius: BorderRadius.circular(StudioRadius.control),
-                                        border: Border.all(color: StudioTheme.glassRimSubtle, width: 0.8),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          _viewModeBtn(
-                                            icon: Icons.grid_view_rounded,
-                                            tooltip: 'Grid View',
-                                            active: !_isListView,
-                                            onTap: () {
-                                              StudioHaptics.selection();
-                                              setState(() => _isListView = false);
-                                            },
+
+                                    // Compact Filter Chips Row on narrow/portrait (< 960dp)
+                                    if (!showLeftRail)
+                                      Padding(
+                                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                                        child: SingleChildScrollView(
+                                          scrollDirection: Axis.horizontal,
+                                          child: Row(
+                                            children: [
+                                              _compactFilterChip('All Files', _projects.length, _DashboardFilter.all),
+                                              const SizedBox(width: 8),
+                                              _compactFilterChip('Animated', animatedCount, _DashboardFilter.animated),
+                                              const SizedBox(width: 8),
+                                              _compactFilterChip('Static', staticCount, _DashboardFilter.staticOnly),
+                                              const SizedBox(width: 8),
+                                              _compactFilterChip(
+                                                'Templates',
+                                                SampleProjectsCatalog.templates.length + 1,
+                                                _DashboardFilter.templates,
+                                              ),
+                                            ],
                                           ),
-                                          _viewModeBtn(
-                                            icon: Icons.view_list_rounded,
-                                            tooltip: 'Compact List View',
-                                            active: _isListView,
-                                            onTap: () {
-                                              StudioHaptics.selection();
-                                              setState(() => _isListView = true);
-                                            },
-                                          ),
-                                        ],
+                                        ),
                                       ),
-                                    ),
+
+                                    if (_isLoading)
+                                      const Expanded(
+                                        child: StudioProjectGridSkeleton(),
+                                      )
+                                    else if (_activeFilter == _DashboardFilter.templates)
+                                      Expanded(
+                                        child: _buildFullTemplatesBrowser(),
+                                      )
+                                    else
+                                      Expanded(
+                                        child: LayoutBuilder(
+                                          builder: (context, constraints) {
+                                            final isWide = constraints.maxWidth >= 740;
+                                            final gridCols = constraints.maxWidth >= 1220
+                                                ? 4
+                                                : (constraints.maxWidth >= 720 ? 3 : 2);
+                                            final showNewCard = _searchQuery.isEmpty &&
+                                                filtered.isNotEmpty &&
+                                                !_isSelectionMode;
+                                            final sectionTitle = switch (_activeFilter) {
+                                              _DashboardFilter.animated => 'Animated Projects',
+                                              _DashboardFilter.staticOnly => 'Static Vector Files',
+                                              _ => 'Recent Files',
+                                            };
+
+                                            return CustomScrollView(
+                                              physics: const BouncingScrollPhysics(
+                                                parent: AlwaysScrollableScrollPhysics(),
+                                              ),
+                                              slivers: [
+                                                // 1. Editorial Hero Row (only on All Files when not searching)
+                                                if (_activeFilter == _DashboardFilter.all &&
+                                                    _searchQuery.isEmpty)
+                                                  SliverToBoxAdapter(
+                                                    child: Padding(
+                                                      padding: const EdgeInsets.fromLTRB(14, 2, 16, 16),
+                                                      child: _buildHeroWorkspaceRow(filtered, isWide: isWide),
+                                                    ),
+                                                  ),
+
+                                                // 2. Recent Files Section Header + Select, Sort & View Mode Controls
+                                                SliverToBoxAdapter(
+                                                  child: Padding(
+                                                    padding: const EdgeInsets.fromLTRB(18, 4, 18, 10),
+                                                    child: Row(
+                                                      children: [
+                                                        Text(sectionTitle, style: StudioText.sectionHeader),
+                                                        const SizedBox(width: 8),
+                                                        Container(
+                                                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                                          decoration: BoxDecoration(
+                                                            color: StudioTheme.glassElevatedFill,
+                                                            borderRadius: BorderRadius.circular(StudioRadius.chip),
+                                                            border: Border.all(color: StudioTheme.glassRimSubtle, width: 0.8),
+                                                          ),
+                                                          child: Text(
+                                                            '${filtered.length}',
+                                                            style: StudioText.monoSmall.copyWith(color: StudioTheme.textPrimary),
+                                                          ),
+                                                        ),
+                                                        const Spacer(),
+                                                        // Batch Select Toggle Pill
+                                                        if (filtered.isNotEmpty) ...[
+                                                          InkWell(
+                                                            onTap: () {
+                                                              if (_isSelectionMode) {
+                                                                _exitSelectionMode();
+                                                              } else {
+                                                                StudioHaptics.selection();
+                                                                setState(() => _isSelectionMode = true);
+                                                              }
+                                                            },
+                                                            borderRadius: BorderRadius.circular(StudioRadius.control),
+                                                            child: Container(
+                                                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                                              decoration: BoxDecoration(
+                                                                color: _isSelectionMode
+                                                                    ? StudioTheme.accentCyanSurface
+                                                                    : StudioTheme.glassRecessedFill,
+                                                                borderRadius: BorderRadius.circular(StudioRadius.control),
+                                                                border: Border.all(
+                                                                  color: _isSelectionMode
+                                                                      ? StudioTheme.accentCyan
+                                                                      : StudioTheme.glassRimSubtle,
+                                                                  width: 0.8,
+                                                                ),
+                                                              ),
+                                                              child: Row(
+                                                                mainAxisSize: MainAxisSize.min,
+                                                                children: [
+                                                                  Icon(
+                                                                    _isSelectionMode
+                                                                        ? Icons.close_rounded
+                                                                        : Icons.checklist_rounded,
+                                                                    size: 13,
+                                                                    color: _isSelectionMode
+                                                                        ? StudioTheme.accentCyanBright
+                                                                        : StudioTheme.textSecondary,
+                                                                  ),
+                                                                  const SizedBox(width: 5),
+                                                                  Text(
+                                                                    _isSelectionMode ? 'Cancel' : 'Select',
+                                                                    style: StudioText.caption.copyWith(
+                                                                      fontSize: 11,
+                                                                      color: _isSelectionMode
+                                                                          ? StudioTheme.accentCyanBright
+                                                                          : StudioTheme.textSecondary,
+                                                                      fontWeight: FontWeight.w600,
+                                                                    ),
+                                                                  ),
+                                                                ],
+                                                              ),
+                                                            ),
+                                                          ),
+                                                          const SizedBox(width: 8),
+                                                        ],
+                                                        // Sort Segmented Pill
+                                                        Container(
+                                                          padding: const EdgeInsets.all(2),
+                                                          decoration: BoxDecoration(
+                                                            color: StudioTheme.glassRecessedFill,
+                                                            borderRadius: BorderRadius.circular(StudioRadius.control),
+                                                            border: Border.all(color: StudioTheme.glassRimSubtle, width: 0.8),
+                                                          ),
+                                                          child: Row(
+                                                            mainAxisSize: MainAxisSize.min,
+                                                            children: [
+                                                              _sortChip('Recent', _ProjectSortMode.recent),
+                                                              _sortChip('Name', _ProjectSortMode.name),
+                                                              _sortChip('Oldest', _ProjectSortMode.oldest),
+                                                            ],
+                                                          ),
+                                                        ),
+                                                        const SizedBox(width: 8),
+                                                        // Grid / Compact List Toggle Pill
+                                                        Container(
+                                                          padding: const EdgeInsets.all(2),
+                                                          decoration: BoxDecoration(
+                                                            color: StudioTheme.glassRecessedFill,
+                                                            borderRadius: BorderRadius.circular(StudioRadius.control),
+                                                            border: Border.all(color: StudioTheme.glassRimSubtle, width: 0.8),
+                                                          ),
+                                                          child: Row(
+                                                            mainAxisSize: MainAxisSize.min,
+                                                            children: [
+                                                              _viewModeBtn(
+                                                                icon: Icons.grid_view_rounded,
+                                                                tooltip: 'Grid View',
+                                                                active: !_isListView,
+                                                                onTap: () {
+                                                                  StudioHaptics.selection();
+                                                                  setState(() => _isListView = false);
+                                                                },
+                                                              ),
+                                                              _viewModeBtn(
+                                                                icon: Icons.view_list_rounded,
+                                                                tooltip: 'Compact List View',
+                                                                active: _isListView,
+                                                                onTap: () {
+                                                                  StudioHaptics.selection();
+                                                                  setState(() => _isListView = true);
+                                                                },
+                                                              ),
+                                                            ],
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ),
+
+                                                // 3. Recent Files Gallery (Grid with + New Canvas card, List, or Empty State)
+                                                if (filtered.isEmpty)
+                                                  SliverToBoxAdapter(
+                                                    child: Padding(
+                                                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                                                      child: _buildEmptyState(),
+                                                    ),
+                                                  )
+                                                else if (_isListView)
+                                                  SliverPadding(
+                                                    padding: const EdgeInsets.fromLTRB(14, 4, 16, 16),
+                                                    sliver: SliverList.separated(
+                                                      itemCount: filtered.length,
+                                                      separatorBuilder: (_, _) => const SizedBox(height: 8),
+                                                      itemBuilder: (context, index) => _buildProjectListTile(filtered[index]),
+                                                    ),
+                                                  )
+                                                else
+                                                  SliverPadding(
+                                                    padding: const EdgeInsets.fromLTRB(14, 4, 16, 18),
+                                                    sliver: SliverGrid(
+                                                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                                                        crossAxisCount: gridCols,
+                                                        crossAxisSpacing: 16,
+                                                        mainAxisSpacing: 16,
+                                                        childAspectRatio: 1.28,
+                                                      ),
+                                                      delegate: SliverChildBuilderDelegate(
+                                                        (context, index) {
+                                                          if (showNewCard && index == filtered.length) {
+                                                            return _buildNewCanvasGhostCard();
+                                                          }
+                                                          return _buildProjectCard(filtered[index]);
+                                                        },
+                                                        childCount: filtered.length + (showNewCard ? 1 : 0),
+                                                      ),
+                                                    ),
+                                                  ),
+
+                                                // 4. Expanded Visual Studio Templates Showcase (on All Files)
+                                                if (_activeFilter == _DashboardFilter.all)
+                                                  SliverToBoxAdapter(
+                                                    child: Padding(
+                                                      padding: EdgeInsets.only(
+                                                        top: 4,
+                                                        bottom: _isSelectionMode ? 84 : 24,
+                                                      ),
+                                                      child: _buildVisualTemplateShelf(),
+                                                    ),
+                                                  ),
+                                              ],
+                                            );
+                                          },
+                                        ),
+                                      ),
                                   ],
                                 ),
-                              ),
-                            ),
 
-                            // 3. Recent Files Gallery (Grid with + New Canvas card, List, or Empty State)
-                            if (filtered.isEmpty)
-                              SliverToBoxAdapter(
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                                  child: _buildEmptyState(),
-                                ),
-                              )
-                            else if (_isListView)
-                              SliverPadding(
-                                padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                                sliver: SliverList.separated(
-                                  itemCount: filtered.length,
-                                  separatorBuilder: (_, _) => const SizedBox(height: 8),
-                                  itemBuilder: (context, index) => _buildProjectListTile(filtered[index]),
-                                ),
-                              )
-                            else
-                              SliverPadding(
-                                padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
-                                sliver: SliverGrid(
-                                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                                    crossAxisCount: gridCols,
-                                    crossAxisSpacing: 16,
-                                    mainAxisSpacing: 16,
-                                    childAspectRatio: 1.28,
+                                // Floating Smoked-Glass Batch Action Bar (D2)
+                                if (_isSelectionMode)
+                                  Positioned(
+                                    left: 20,
+                                    right: 20,
+                                    bottom: 14,
+                                    child: Center(
+                                      child: _buildBatchActionBar(filtered),
+                                    ),
                                   ),
-                                  delegate: SliverChildBuilderDelegate(
-                                    (context, index) {
-                                      if (showNewCard && index == filtered.length) {
-                                        return _buildNewCanvasGhostCard();
-                                      }
-                                      return _buildProjectCard(filtered[index]);
-                                    },
-                                    childCount: filtered.length + (showNewCard ? 1 : 0),
-                                  ),
-                                ),
-                              ),
-
-                            // 4. Expanded Visual Studio Templates Showcase
-                            SliverToBoxAdapter(
-                              child: Padding(
-                                padding: const EdgeInsets.only(top: 6, bottom: 24),
-                                child: _buildVisualTemplateShelf(),
-                              ),
+                              ],
                             ),
-                          ],
-                        );
-                      },
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
 
-                  // 5. Slim Frosted Bottom Studio Status Strip
-                  _buildStudioStatusFooter(_projects.length),
-                ],
-              ],
+                    // 5. Slim Frosted Bottom Studio Status Strip
+                    if (!_isLoading) _buildStudioStatusFooter(_projects.length),
+                  ],
+                );
+              },
             ),
           ),
         ],
@@ -749,7 +1028,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildFloatingDashboardHeader() {
+  Widget _buildFloatingDashboardHeader({required bool showBrand}) {
     return GlassPod(
       height: 56,
       borderRadius: StudioRadius.island,
@@ -757,25 +1036,30 @@ class _HomeScreenState extends State<HomeScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Row(
         children: [
-          // Brand Identity
-          Container(
-            width: 34,
-            height: 34,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: StudioTheme.accentCyanSurface,
-              borderRadius: BorderRadius.circular(StudioRadius.control),
-              border: Border.all(color: StudioTheme.glassRimSubtle, width: 0.8),
+          if (showBrand) ...[
+            // Brand Identity (Hero target on compact viewports)
+            Hero(
+              tag: 'studio_brand_mark',
+              child: Container(
+                width: 34,
+                height: 34,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: StudioTheme.accentCyanSurface,
+                  borderRadius: BorderRadius.circular(StudioRadius.control),
+                  border: Border.all(color: StudioTheme.glassRimSubtle, width: 0.8),
+                ),
+                child: const StudioIcon(
+                  StudioIconType.brandMark,
+                  color: StudioTheme.accentCyanBright,
+                  size: 17,
+                ),
+              ),
             ),
-            child: const StudioIcon(
-              StudioIconType.brandMark,
-              color: StudioTheme.accentCyanBright,
-              size: 17,
-            ),
-          ),
-          const SizedBox(width: 10),
-          const Text('SVG Builder', style: StudioText.screenTitle),
-          const SizedBox(width: 16),
+            const SizedBox(width: 10),
+            const Text('SVG Builder', style: StudioText.screenTitle),
+            const SizedBox(width: 16),
+          ],
 
           // Recessed Glass Search Pill
           Expanded(
@@ -1711,6 +1995,565 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  // ───────────────────────────────────────────────────────────────────────────
+  // D1: LEFT FLOATING WORKSPACE RAIL & FULL TEMPLATES BROWSER
+  // ───────────────────────────────────────────────────────────────────────────
+
+  Widget _buildWorkspaceSidebar({
+    required int totalCount,
+    required int animatedCount,
+    required int staticCount,
+  }) {
+    final templatesCount = SampleProjectsCatalog.templates.length + 1;
+    return GlassPod(
+      width: 212,
+      borderRadius: StudioRadius.island,
+      enableBlur: false,
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Brand Identity (Hero target on tablet landscape)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 2, 4, 14),
+            child: Row(
+              children: [
+                Hero(
+                  tag: 'studio_brand_mark',
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: StudioTheme.accentCyanSurface,
+                      borderRadius: BorderRadius.circular(StudioRadius.control),
+                      border: Border.all(
+                        color: StudioTheme.accentCyan.withValues(alpha: 0.4),
+                        width: 0.9,
+                      ),
+                    ),
+                    child: const StudioIcon(
+                      StudioIconType.brandMark,
+                      color: StudioTheme.accentCyanBright,
+                      size: 18,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('SVG Builder', style: StudioText.screenTitle),
+                      Text(
+                        'PRO STUDIO',
+                        style: StudioText.caption.copyWith(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w700,
+                          color: StudioTheme.accentAmberBright,
+                          letterSpacing: 1.0,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const Divider(height: 1, color: StudioTheme.glassRimSubtle),
+          const SizedBox(height: 12),
+
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+            child: Text(
+              'WORKSPACE',
+              style: StudioText.caption.copyWith(
+                fontSize: 9.5,
+                fontWeight: FontWeight.w700,
+                color: StudioTheme.textMuted,
+                letterSpacing: 1.1,
+              ),
+            ),
+          ),
+          _sidebarNavItem(
+            label: 'All Files',
+            count: totalCount,
+            icon: Icons.folder_copy_outlined,
+            filter: _DashboardFilter.all,
+          ),
+          _sidebarNavItem(
+            label: 'Animated',
+            count: animatedCount,
+            studioIcon: StudioIconType.keyframe,
+            accent: StudioTheme.accentAmberBright,
+            filter: _DashboardFilter.animated,
+          ),
+          _sidebarNavItem(
+            label: 'Static Vectors',
+            count: staticCount,
+            studioIcon: StudioIconType.pen,
+            filter: _DashboardFilter.staticOnly,
+          ),
+          _sidebarNavItem(
+            label: 'Templates',
+            count: templatesCount,
+            icon: Icons.auto_awesome_mosaic_outlined,
+            filter: _DashboardFilter.templates,
+          ),
+
+          const SizedBox(height: 14),
+          const Divider(height: 1, color: StudioTheme.glassRimSubtle),
+          const SizedBox(height: 12),
+
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+            child: Text(
+              'QUICK ACTIONS',
+              style: StudioText.caption.copyWith(
+                fontSize: 9.5,
+                fontWeight: FontWeight.w700,
+                color: StudioTheme.textMuted,
+                letterSpacing: 1.1,
+              ),
+            ),
+          ),
+          _sidebarActionItem(
+            label: 'Artboard Presets',
+            icon: Icons.aspect_ratio_rounded,
+            onTap: _showPresetPicker,
+          ),
+          _sidebarActionItem(
+            label: 'Import .svg / .svgb',
+            icon: Icons.folder_open_rounded,
+            onTap: _importFile,
+          ),
+
+          const Spacer(),
+
+          // Bottom Guided Lab & Shortcuts Card
+          ValueListenableBuilder<bool>(
+            valueListenable: StudioTourService.instance.hasCompletedNotifier,
+            builder: (context, completed, _) {
+              return Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: StudioTheme.glassRecessedFill,
+                  borderRadius: BorderRadius.circular(StudioRadius.card),
+                  border: Border.all(color: StudioTheme.glassRimSubtle, width: 0.8),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        const StudioIcon(
+                          StudioIconType.tourCompass,
+                          size: 14,
+                          color: StudioTheme.accentCyanBright,
+                        ),
+                        const SizedBox(width: 7),
+                        Expanded(
+                          child: Text(
+                            completed ? 'Guided Lab Done' : 'Guided Lab',
+                            style: StudioText.label.copyWith(fontSize: 11.5),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    InkWell(
+                      onTap: _startGuidedAnimationLab,
+                      borderRadius: BorderRadius.circular(StudioRadius.chip),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: StudioTheme.accentCyanSurface,
+                          borderRadius: BorderRadius.circular(StudioRadius.chip),
+                          border: Border.all(
+                            color: StudioTheme.accentCyan.withValues(alpha: 0.45),
+                            width: 0.8,
+                          ),
+                        ),
+                        child: Text(
+                          completed ? 'Replay Tour' : 'Start 6-Step Tour',
+                          style: StudioText.caption.copyWith(
+                            color: StudioTheme.accentCyanBright,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    InkWell(
+                      onTap: () => OnboardingGuideDialog.show(context),
+                      borderRadius: BorderRadius.circular(StudioRadius.chip),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(Icons.help_outline_rounded, size: 13, color: StudioTheme.textMuted),
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: Text(
+                                'Gestures & Keys',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: StudioText.caption.copyWith(
+                                  color: StudioTheme.textSecondary,
+                                  fontSize: 10.5,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _sidebarNavItem({
+    required String label,
+    required int count,
+    IconData? icon,
+    StudioIconType? studioIcon,
+    Color accent = StudioTheme.accentCyanBright,
+    required _DashboardFilter filter,
+  }) {
+    final active = _activeFilter == filter;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: InkWell(
+        onTap: () {
+          StudioHaptics.selection();
+          setState(() {
+            _activeFilter = filter;
+            if (filter == _DashboardFilter.templates && _isSelectionMode) {
+              _isSelectionMode = false;
+              _selectedProjectIds.clear();
+            }
+          });
+        },
+        borderRadius: BorderRadius.circular(StudioRadius.control),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+          decoration: BoxDecoration(
+            color: active ? accent.withValues(alpha: 0.14) : Colors.transparent,
+            borderRadius: BorderRadius.circular(StudioRadius.control),
+            border: Border.all(
+              color: active ? accent.withValues(alpha: 0.42) : Colors.transparent,
+              width: 0.9,
+            ),
+          ),
+          child: Row(
+            children: [
+              if (studioIcon != null)
+                StudioIcon(
+                  studioIcon,
+                  size: 14,
+                  color: active ? accent : StudioTheme.textSecondary,
+                )
+              else
+                Icon(
+                  icon ?? Icons.folder_outlined,
+                  size: 15,
+                  color: active ? accent : StudioTheme.textSecondary,
+                ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  label,
+                  style: StudioText.label.copyWith(
+                    fontSize: 12.5,
+                    color: active ? StudioTheme.textPrimary : StudioTheme.textSecondary,
+                    fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: active ? accent.withValues(alpha: 0.18) : StudioTheme.glassRecessedFill,
+                  borderRadius: BorderRadius.circular(StudioRadius.chip),
+                ),
+                child: Text(
+                  '$count',
+                  style: StudioText.monoSmall.copyWith(
+                    fontSize: 10,
+                    color: active ? accent : StudioTheme.textMuted,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _sidebarActionItem({
+    required String label,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: InkWell(
+        onTap: () {
+          StudioHaptics.selection();
+          onTap();
+        },
+        borderRadius: BorderRadius.circular(StudioRadius.control),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          child: Row(
+            children: [
+              Icon(icon, size: 15, color: StudioTheme.textSecondary),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  label,
+                  style: StudioText.label.copyWith(
+                    fontSize: 12,
+                    color: StudioTheme.textSecondary,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _compactFilterChip(String label, int count, _DashboardFilter filter) {
+    final active = _activeFilter == filter;
+    return InkWell(
+      onTap: () {
+        StudioHaptics.selection();
+        setState(() {
+          _activeFilter = filter;
+          if (filter == _DashboardFilter.templates && _isSelectionMode) {
+            _isSelectionMode = false;
+            _selectedProjectIds.clear();
+          }
+        });
+      },
+      borderRadius: BorderRadius.circular(StudioRadius.pill),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+        decoration: BoxDecoration(
+          color: active ? StudioTheme.accentCyanSurface : StudioTheme.glassElevatedFill,
+          borderRadius: BorderRadius.circular(StudioRadius.pill),
+          border: Border.all(
+            color: active ? StudioTheme.accentCyan : StudioTheme.glassRimSubtle,
+            width: 0.8,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: StudioText.caption.copyWith(
+                color: active ? StudioTheme.accentCyanBright : StudioTheme.textSecondary,
+                fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              '$count',
+              style: StudioText.monoSmall.copyWith(
+                fontSize: 10,
+                color: active ? StudioTheme.accentCyanBright : StudioTheme.textMuted,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFullTemplatesBrowser() {
+    final items = <({
+      String title,
+      String subtitle,
+      String tag,
+      Document previewDoc,
+      bool isFeatured,
+      VoidCallback onTap,
+    })>[
+      (
+        title: 'Guided Animation Lab',
+        subtitle: '6-step interactive walkthrough',
+        tag: 'Interactive',
+        previewDoc: _guidedLabPreviewDoc,
+        isFeatured: true,
+        onTap: _startGuidedAnimationLab,
+      ),
+      for (final sample in SampleProjectsCatalog.templates)
+        (
+          title: sample.title,
+          subtitle: sample.tag,
+          tag: sample.tag.split(' ').first,
+          previewDoc: _templatePreviewDocs[sample.id]!,
+          isFeatured: false,
+          onTap: () => _launchSampleTemplate(sample),
+        ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cols = constraints.maxWidth >= 1120 ? 4 : (constraints.maxWidth >= 680 ? 3 : 2);
+        return CustomScrollView(
+          physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+          slivers: [
+            const SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(18, 6, 18, 12),
+                child: Text('Studio Templates Gallery', style: StudioText.sectionHeader),
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 16, 24),
+              sliver: SliverGrid(
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: cols,
+                  crossAxisSpacing: 16,
+                  mainAxisSpacing: 16,
+                  childAspectRatio: 1.32,
+                ),
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) {
+                    final item = items[index];
+                    return _buildTemplatePreviewCard(
+                      title: item.title,
+                      subtitle: item.subtitle,
+                      tag: item.tag,
+                      previewDoc: item.previewDoc,
+                      isFeatured: item.isFeatured,
+                      onTap: item.onTap,
+                    );
+                  },
+                  childCount: items.length,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // D2: FLOATING SMOKED-GLASS BATCH ACTION BAR
+  // ───────────────────────────────────────────────────────────────────────────
+
+  Widget _buildBatchActionBar(List<Project> visibleProjects) {
+    final count = _selectedProjectIds.length;
+    final allSelected =
+        visibleProjects.isNotEmpty && visibleProjects.every((p) => _selectedProjectIds.contains(p.id));
+
+    return GlassPod(
+      height: 50,
+      borderRadius: StudioRadius.pill,
+      enableBlur: false,
+      rimColor: StudioTheme.accentCyan.withValues(alpha: 0.45),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+            decoration: BoxDecoration(
+              color: StudioTheme.accentCyanSurface,
+              borderRadius: BorderRadius.circular(StudioRadius.pill),
+            ),
+            child: Text(
+              '$count selected',
+              style: StudioText.monoSmall.copyWith(
+                color: StudioTheme.accentCyanBright,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          TextButton(
+            onPressed: () {
+              StudioHaptics.selection();
+              setState(() {
+                if (allSelected) {
+                  _selectedProjectIds.clear();
+                } else {
+                  _selectedProjectIds.addAll(visibleProjects.map((p) => p.id));
+                }
+              });
+            },
+            child: Text(
+              allSelected ? 'Clear' : 'Select All',
+              style: StudioText.label.copyWith(color: StudioTheme.textSecondary),
+            ),
+          ),
+          Container(
+            width: 1,
+            height: 18,
+            margin: const EdgeInsets.symmetric(horizontal: 4),
+            color: StudioTheme.glassRimSubtle,
+          ),
+          TextButton.icon(
+            onPressed: count > 0 ? _batchDuplicateSelected : null,
+            icon: const Icon(Icons.copy_rounded, size: 15),
+            label: const Text('Duplicate'),
+            style: TextButton.styleFrom(
+              foregroundColor: StudioTheme.textPrimary,
+              disabledForegroundColor: StudioTheme.textMuted,
+            ),
+          ),
+          TextButton.icon(
+            onPressed: count > 0 ? _batchDeleteSelected : null,
+            icon: const Icon(Icons.delete_outline_rounded, size: 15),
+            label: const Text('Delete'),
+            style: TextButton.styleFrom(
+              foregroundColor: StudioTheme.dangerCrimson,
+              disabledForegroundColor: StudioTheme.textMuted,
+            ),
+          ),
+          const SizedBox(width: 6),
+          SizedBox(
+            height: 32,
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: StudioTheme.accentCyan,
+                foregroundColor: StudioTheme.textPrimary,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(StudioRadius.pill),
+                ),
+              ),
+              onPressed: _exitSelectionMode,
+              child: const Text('Done', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildProjectListTile(Project project) {
     final summary = _summaries[project.id];
     final docW = summary?.width ?? 1024.0;
@@ -1718,17 +2561,29 @@ class _HomeScreenState extends State<HomeScreen> {
     final elementCount = summary?.elementCount ?? 0;
     final previewDoc = summary?.document;
     final updatedStr = _formatTimestamp(project.updatedAt);
+    final isSelected = _selectedProjectIds.contains(project.id);
 
     return InkWell(
-      onTap: () => _openProject(project),
+      onTap: () => _isSelectionMode ? _toggleProjectSelected(project.id) : _openProject(project),
+      onLongPress: () => _enterSelectionMode(project.id),
       borderRadius: BorderRadius.circular(StudioRadius.card),
       child: GlassPod(
         height: 68,
         borderRadius: StudioRadius.card,
         enableBlur: false,
+        tintColor: isSelected ? StudioTheme.glassIndigoTint : null,
+        rimColor: isSelected ? StudioTheme.accentCyanBright : StudioTheme.glassRimBorder,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         child: Row(
           children: [
+            if (_isSelectionMode) ...[
+              Icon(
+                isSelected ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                size: 20,
+                color: isSelected ? StudioTheme.accentCyanBright : StudioTheme.textMuted,
+              ),
+              const SizedBox(width: 10),
+            ],
             // Mini Live Vector Artboard Thumbnail
             Container(
               width: 68,
@@ -2010,13 +2865,17 @@ class _HomeScreenState extends State<HomeScreen> {
     final elementCount = summary?.elementCount ?? 0;
     final previewDoc = summary?.document;
     final updatedStr = _formatTimestamp(project.updatedAt);
+    final isSelected = _selectedProjectIds.contains(project.id);
 
     return InkWell(
-      onTap: () => _openProject(project),
+      onTap: () => _isSelectionMode ? _toggleProjectSelected(project.id) : _openProject(project),
+      onLongPress: () => _enterSelectionMode(project.id),
       borderRadius: BorderRadius.circular(StudioRadius.island),
       child: GlassPod(
         borderRadius: StudioRadius.island,
         enableBlur: false,
+        tintColor: isSelected ? StudioTheme.glassIndigoTint : null,
+        rimColor: isSelected ? StudioTheme.accentCyanBright : StudioTheme.glassRimBorder,
         padding: const EdgeInsets.all(10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2064,6 +2923,33 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                     ),
+
+                    // Batch Selection Checkmark Badge (Top Left)
+                    if (_isSelectionMode)
+                      Positioned(
+                        top: 8,
+                        left: 8,
+                        child: Container(
+                          width: 24,
+                          height: 24,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? StudioTheme.accentCyan
+                                : StudioTheme.obsidianVoid.withValues(alpha: 0.78),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: isSelected
+                                  ? StudioTheme.accentCyanBright
+                                  : StudioTheme.glassRimBorder,
+                              width: 1.2,
+                            ),
+                          ),
+                          child: isSelected
+                              ? const Icon(Icons.check_rounded, size: 14, color: Colors.white)
+                              : null,
+                        ),
+                      ),
 
                     // Smoked-Glass Animated Badge (Top Right)
                     if (previewDoc != null && previewDoc.animations.isNotEmpty)

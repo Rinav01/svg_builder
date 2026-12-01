@@ -831,34 +831,58 @@ class _PropertiesPanelState extends State<PropertiesPanel> {
         if (!docColors.contains(s)) s,
     ].take(8).toList();
 
-    return Container(
-      height: 30,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      decoration: BoxDecoration(
-        color: StudioTheme.obsidianVoid,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          for (final swatch in combined)
-            GestureDetector(
-              onTap: () => onSelectSwatch(swatch),
-              child: Container(
-                width: 18,
-                height: 18,
-                decoration: BoxDecoration(
-                  color: Color(swatch.value),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: activeColor == swatch ? StudioTheme.textPrimary : Colors.transparent,
-                    width: 1.6,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (docColors.isNotEmpty) ...[
+          Row(
+            children: [
+              Text(
+                'Document Colors',
+                style: StudioText.caption.copyWith(fontSize: 10, color: StudioTheme.textMuted),
+              ),
+              const Spacer(),
+              Text(
+                '${docColors.length}',
+                style: StudioText.monoSmall.copyWith(fontSize: 9.5, color: StudioTheme.textMuted),
+              ),
+            ],
+          ),
+          const SizedBox(height: 5),
+        ],
+        Container(
+          height: 30,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            color: StudioTheme.obsidianVoid,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              for (final swatch in combined)
+                GestureDetector(
+                  onTap: () {
+                    StudioHaptics.selection();
+                    onSelectSwatch(swatch);
+                  },
+                  child: Container(
+                    width: 18,
+                    height: 18,
+                    decoration: BoxDecoration(
+                      color: Color(swatch.value),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: activeColor == swatch ? StudioTheme.textPrimary : Colors.transparent,
+                        width: 1.6,
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-        ],
-      ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 

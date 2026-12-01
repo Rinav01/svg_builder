@@ -14,6 +14,7 @@ enum EditorTool {
   ellipse,
   star,
   text,
+  eyedropper,
 }
 
 /// Linearity Move-inspired workspace mode switcher:
@@ -145,6 +146,21 @@ class EditorController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Wireframe / X-Ray Outline View Mode (Linearity Curve / Figma Shift+O).
+  bool outlineViewMode = false;
+  void toggleOutlineViewMode() {
+    outlineViewMode = !outlineViewMode;
+    canvasRepaintNotifier.value++;
+    notifyListeners();
+  }
+
+  /// Touch-Modifier Constrain Mode (1:1 squares/circles, aspect-locked scaling, 15° rotation snaps).
+  bool constrainProportions = false;
+  void toggleConstrainProportions() {
+    constrainProportions = !constrainProportions;
+    notifyListeners();
+  }
+
   /// Live 120Hz Performance & Framerate Telemetry HUD overlay toggle.
   bool showPerformanceHud = false;
   void togglePerformanceHud() {
@@ -166,12 +182,60 @@ class EditorController extends ChangeNotifier {
 
   // --- Tool State (Defaults to SELECT so tapping objects on canvas immediately selects/drags) ---
   EditorTool _currentTool = EditorTool.select;
+  EditorTool _previousTool = EditorTool.select;
   EditorTool get currentTool => _currentTool;
+  EditorTool get previousTool => _previousTool;
   set currentTool(EditorTool tool) {
     if (_currentTool != tool) {
+      if (_currentTool != EditorTool.eyedropper) {
+        _previousTool = _currentTool;
+      }
       _currentTool = tool;
       notifyListeners();
     }
+  }
+
+  /// Extracts up to [maxColors] unique non-transparent colors used across the document.
+  List<RgbaColor> extractDocumentColors({int maxColors = 10}) {
+    final seen = <int>{};
+    final result = <RgbaColor>[];
+
+    void addIfValid(RgbaColor? c) {
+      if (c == null || c.alpha == 0 || result.length >= maxColors) return;
+      if (seen.add(c.value)) {
+        result.add(c);
+      }
+    }
+
+    void visit(Node node) {
+      if (result.length >= maxColors) return;
+      if (node is ShapeNode) {
+        addIfValid(node.style.fill);
+        addIfValid(node.style.stroke);
+      } else if (node is TextNode) {
+        addIfValid(node.fill);
+      } else if (node is GroupNode) {
+        for (final child in node.children) {
+          visit(child);
+        }
+      }
+    }
+
+    for (final layer in document.layers) {
+      visit(layer);
+    }
+    return result;
+  }
+
+  /// Samples the vector fill or stroke color at [docPoint] for the Eyedropper tool.
+  RgbaColor? sampleColorAt(Vec2 docPoint, {double strokeTolerance = 10.0}) {
+    final hit = renderedDocument.hitTest(docPoint, strokeTolerance: strokeTolerance);
+    if (hit is ShapeNode) {
+      return hit.style.fill ?? hit.style.stroke;
+    } else if (hit is TextNode) {
+      return hit.fill;
+    }
+    return document.background;
   }
 
   // --- Selection State ---
@@ -352,6 +416,24 @@ class EditorController extends ChangeNotifier {
     _ticker = vsync.createTicker(_onTick);
   }
 
+  /// Animation playback speed multiplier (`0.25x`, `0.5x`, `1.0x`, `2.0x`).
+  double playbackSpeed = 1.0;
+  static const List<double> playbackSpeedPresets = [1.0, 0.5, 0.25, 2.0];
+
+  void setPlaybackSpeed(double speed) {
+    final clamped = speed.clamp(0.1, 4.0);
+    if ((playbackSpeed - clamped).abs() > 1e-3) {
+      playbackSpeed = clamped;
+      notifyListeners();
+    }
+  }
+
+  void cyclePlaybackSpeed() {
+    final idx = playbackSpeedPresets.indexWhere((s) => (s - playbackSpeed).abs() < 0.05);
+    final nextIdx = (idx + 1) % playbackSpeedPresets.length;
+    setPlaybackSpeed(playbackSpeedPresets[nextIdx]);
+  }
+
   void _onTick(Duration elapsed) {
     if (!_isPlaying) return;
     if (_lastTick == Duration.zero) {
@@ -359,7 +441,7 @@ class EditorController extends ChangeNotifier {
       return;
     }
 
-    final dt = (elapsed - _lastTick).inMicroseconds / 1000000.0;
+    final dt = ((elapsed - _lastTick).inMicroseconds / 1000000.0) * playbackSpeed;
     _lastTick = elapsed;
 
     final duration = document.duration;
@@ -1531,7 +1613,18 @@ class EditorController extends ChangeNotifier {
   }
 
   void updateShape(Vec2 current) {
-    shapeDragCurrent = current;
+    if (constrainProportions && shapeDragStart != null) {
+      final start = shapeDragStart!;
+      final dx = current.x - start.x;
+      final dy = current.y - start.y;
+      final side = math.max(dx.abs(), dy.abs());
+      shapeDragCurrent = Vec2(
+        start.x + (dx >= 0 ? side : -side),
+        start.y + (dy >= 0 ? side : -side),
+      );
+    } else {
+      shapeDragCurrent = current;
+    }
     canvasRepaintNotifier.value++;
   }
 
@@ -1784,9 +1877,13 @@ class EditorController extends ChangeNotifier {
       final angleStart = math.atan2(transformDragStart!.y - centerDoc.y, transformDragStart!.x - centerDoc.x);
       final angleCurrent = math.atan2(currentPoint.y - centerDoc.y, currentPoint.x - centerDoc.x);
       final deltaDeg = (angleCurrent - angleStart) * 180 / math.pi;
+      var nextRotation = (pivoted.rotation + deltaDeg) % 360;
+      if (constrainProportions) {
+        nextRotation = ((nextRotation / 15.0).round() * 15.0) % 360;
+      }
 
       updatedTransform = pivoted.copyWith(
-        rotation: (pivoted.rotation + deltaDeg) % 360,
+        rotation: nextRotation,
       );
     } else if (transformMode == TransformMode.scale && activeHandle != null) {
       final ancestry = document.ancestry(transformDragNodeId!);
@@ -1823,6 +1920,12 @@ class EditorController extends ChangeNotifier {
           factorY = (1 - delta.y / h).clamp(0.05, 20.0);
         default:
           break;
+      }
+
+      if (constrainProportions) {
+        final uniform = ((factorX - 1.0).abs() >= (factorY - 1.0).abs()) ? factorX : factorY;
+        factorX = uniform;
+        factorY = uniform;
       }
 
       // Use withOrigin(pivot) so shifting from center rotation pivot to corner scale pivot

@@ -91,6 +91,7 @@ class EditorShortcuts {
     LogicalKeySet(LogicalKeyboardKey.keyR): const SwitchToolIntent(4), // Rectangle
     LogicalKeySet(LogicalKeyboardKey.keyO): const SwitchToolIntent(5), // Ellipse
     LogicalKeySet(LogicalKeyboardKey.keyT): const SwitchToolIntent(6), // Text
+    LogicalKeySet(LogicalKeyboardKey.keyI): const SwitchToolIntent(8), // Eyedropper
 
     // Arrow keys nudge (1px normal, 10px with shift)
     LogicalKeySet(LogicalKeyboardKey.arrowLeft): const NudgeIntent(-1, 0),
