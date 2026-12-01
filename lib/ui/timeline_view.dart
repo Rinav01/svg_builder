@@ -6,6 +6,7 @@ import 'editor_controller.dart';
 import 'theme/studio_theme.dart';
 import 'timeline_settings_dialog.dart';
 import 'widgets/glass_pod.dart';
+import 'widgets/studio_icons.dart';
 
 /// Comprehensive multi-track animation timeline with synchronized vertical scrolling,
 /// full scene object tracks when unselected, keyframe dragging, frame snapping,
@@ -122,8 +123,8 @@ class _TimelineViewState extends State<TimelineView> {
             controller.isPlaying && controller.document.animations.length > 80;
 
         return GlassPod(
-          height: isCollapsed ? 44.0 : 216.0,
-          borderRadius: 16,
+          height: isCollapsed ? 48.0 : 220.0,
+          borderRadius: StudioRadius.island,
           enableBlur: !highLoadPlaying,
           child: Column(
             children: [
@@ -161,21 +162,22 @@ class _TimelineViewState extends State<TimelineView> {
     final doc = controller.document;
 
     return Container(
-      height: 44,
+      height: 48,
       padding: const EdgeInsets.symmetric(horizontal: 12),
-      color: StudioTheme.obsidianSurface,
+      color: Colors.transparent,
       child: Row(
         children: [
           // Collapse / Expand Pill Toggle
           InkWell(
             onTap: controller.toggleTimelineCollapsed,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(StudioRadius.pill),
             child: Container(
-              width: 28,
-              height: 28,
+              width: 32,
+              height: 32,
               decoration: BoxDecoration(
-                color: StudioTheme.obsidianElevated,
-                borderRadius: BorderRadius.circular(8),
+                color: StudioTheme.glassElevatedFill,
+                borderRadius: BorderRadius.circular(StudioRadius.pill),
+                border: Border.all(color: StudioTheme.glassRimSubtle, width: 0.8),
               ),
               child: Icon(
                 isCollapsed ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
@@ -188,10 +190,11 @@ class _TimelineViewState extends State<TimelineView> {
 
           // Transport Pill Cluster
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
             decoration: BoxDecoration(
-              color: StudioTheme.obsidianVoid,
-              borderRadius: BorderRadius.circular(9),
+              color: StudioTheme.glassRecessedFill,
+              borderRadius: BorderRadius.circular(StudioRadius.control),
+              border: Border.all(color: StudioTheme.glassRimSubtle, width: 0.8),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -202,7 +205,7 @@ class _TimelineViewState extends State<TimelineView> {
                   padding: EdgeInsets.zero,
                   visualDensity: VisualDensity.compact,
                   style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                  constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                  constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
                   onPressed: () {
                     controller.pause();
                     controller.seek(0.0);
@@ -214,49 +217,50 @@ class _TimelineViewState extends State<TimelineView> {
                   padding: EdgeInsets.zero,
                   visualDensity: VisualDensity.compact,
                   style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                  constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                  constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
                   onPressed: controller.jumpToPrevKeyframe,
                 ),
-                const SizedBox(width: 2),
-                // Coral-Rose Play / Pause Button
+                const SizedBox(width: 3),
+                // Coral-Rose Play / Pause Button with bespoke StudioIcon
                 InkWell(
                   onTap: controller.togglePlay,
-                  borderRadius: BorderRadius.circular(7),
+                  borderRadius: BorderRadius.circular(StudioRadius.pill),
                   child: Container(
-                    width: 30,
-                    height: 24,
+                    width: 34,
+                    height: 28,
+                    alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: StudioTheme.accentAmber,
-                      borderRadius: BorderRadius.circular(7),
+                      borderRadius: BorderRadius.circular(StudioRadius.pill),
                     ),
-                    child: Icon(
-                      controller.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                    child: StudioIcon(
+                      controller.isPlaying ? StudioIconType.pause : StudioIconType.play,
                       color: StudioTheme.obsidianVoid,
-                      size: 16,
+                      size: 14,
                     ),
                   ),
                 ),
-                const SizedBox(width: 2),
+                const SizedBox(width: 3),
                 IconButton(
                   icon: const Icon(Icons.chevron_right_rounded, color: StudioTheme.textSecondary, size: 17),
                   tooltip: 'Next Keyframe',
                   padding: EdgeInsets.zero,
                   visualDensity: VisualDensity.compact,
                   style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                  constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                  constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
                   onPressed: controller.jumpToNextKeyframe,
                 ),
                 IconButton(
-                  icon: Icon(
-                    Icons.repeat_rounded,
-                    size: 15,
+                  icon: StudioIcon(
+                    StudioIconType.loop,
+                    size: 14,
                     color: controller.loopPlayback ? StudioTheme.accentCyanBright : StudioTheme.textMuted,
                   ),
                   tooltip: 'Loop Playback',
                   padding: EdgeInsets.zero,
                   visualDensity: VisualDensity.compact,
                   style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                  constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                  constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
                   onPressed: () {
                     setState(() {
                       controller.loopPlayback = !controller.loopPlayback;
@@ -269,7 +273,7 @@ class _TimelineViewState extends State<TimelineView> {
 
           const SizedBox(width: 10),
 
-          // Isolated 120Hz Timecode & Frame Readout Pill
+          // Isolated 120Hz Timecode & Frame Readout Pill (JetBrainsMono tabular)
           ValueListenableBuilder<double>(
             valueListenable: controller.playheadNotifier,
             builder: (context, _, _) {
@@ -277,19 +281,15 @@ class _TimelineViewState extends State<TimelineView> {
               final currentFrame = controller.currentFrame;
               final totalFrames = controller.totalFrames;
               return Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  color: StudioTheme.obsidianElevated,
-                  borderRadius: BorderRadius.circular(8),
+                  color: StudioTheme.glassElevatedFill,
+                  borderRadius: BorderRadius.circular(StudioRadius.pill),
+                  border: Border.all(color: StudioTheme.glassRimSubtle, width: 0.8),
                 ),
                 child: Text(
                   '${currentTime.toStringAsFixed(2)}s  •  F$currentFrame / $totalFrames',
-                  style: const TextStyle(
-                    color: StudioTheme.textPrimary,
-                    fontFamily: 'monospace',
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: StudioText.monoReadout,
                 ),
               );
             },

@@ -2,13 +2,16 @@ import 'package:flutter/material.dart';
 import '../core/core.dart';
 import '../render/render_adapters.dart';
 import 'theme/studio_theme.dart';
+import 'widgets/glass_pod.dart';
 
-/// Interactive HSV + Hex Color Picker dialog and bottom sheet for tablet artist workflow.
+/// Premium Linearity-style Color Studio Modal featuring an interactive 2D
+/// Saturation × Brightness canvas square, rounded Hue & Alpha spectrum bars,
+/// JetBrains Mono hex input, and curated Studio + Document swatches.
 class ColorPickerDialog extends StatefulWidget {
   const ColorPickerDialog({
     super.key,
     required this.initialColor,
-    this.title = 'Choose Color',
+    this.title = 'Color Studio',
     this.documentColors = const [],
   });
 
@@ -19,11 +22,12 @@ class ColorPickerDialog extends StatefulWidget {
   static Future<RgbaColor?> show(
     BuildContext context, {
     required RgbaColor initialColor,
-    String title = 'Choose Color',
+    String title = 'Color Studio',
     List<RgbaColor> documentColors = const [],
   }) {
     return showDialog<RgbaColor>(
       context: context,
+      barrierColor: Colors.black54,
       builder: (context) => ColorPickerDialog(
         initialColor: initialColor,
         title: title,
@@ -44,18 +48,18 @@ class _ColorPickerDialogState extends State<ColorPickerDialog> {
   late TextEditingController _hexController;
 
   static const List<RgbaColor> _presetPalette = [
-    RgbaColor(0xFF000000), // Black
-    RgbaColor(0xFFFFFFFF), // White
-    RgbaColor(0xFF757575), // Grey
-    RgbaColor(0xFFF44336), // Red
-    RgbaColor(0xFFFF9800), // Orange
-    RgbaColor(0xFFFFEB3B), // Yellow
-    RgbaColor(0xFF4CAF50), // Green
-    RgbaColor(0xFF009688), // Teal
-    RgbaColor(0xFF2196F3), // Blue
-    RgbaColor(0xFF3F51B5), // Indigo
-    RgbaColor(0xFF9C27B0), // Purple
-    RgbaColor(0xFFE91E63), // Pink
+    RgbaColor(0xFFFAFAFA), // Snow
+    RgbaColor(0xFF9E9EA9), // Zinc
+    RgbaColor(0xFF191B20), // Graphite
+    RgbaColor(0xFF6366F1), // Electric Indigo
+    RgbaColor(0xFF818CF8), // Periwinkle
+    RgbaColor(0xFFF43F5E), // Coral-Rose
+    RgbaColor(0xFFFB7185), // Soft Rose
+    RgbaColor(0xFF10B981), // Mint Emerald
+    RgbaColor(0xFF38BDF8), // Sky
+    RgbaColor(0xFFF59E0B), // Warm Amber
+    RgbaColor(0xFFA855F7), // Violet
+    RgbaColor(0xFFEC4899), // Magenta
   ];
 
   @override
@@ -92,19 +96,9 @@ class _ColorPickerDialogState extends State<ColorPickerDialog> {
 
   void _applyHex(String input) {
     final clean = input.replaceAll('#', '').trim();
-    if (clean.length == 6) {
-      final val = int.tryParse('FF$clean', radix: 16);
-      if (val != null) {
-        final hsv = HSVColor.fromColor(Color(val));
-        setState(() {
-          _hue = hsv.hue;
-          _saturation = hsv.saturation;
-          _value = hsv.value;
-          _alpha = hsv.alpha;
-        });
-      }
-    } else if (clean.length == 8) {
-      final val = int.tryParse(clean, radix: 16);
+    if (clean.length == 6 || clean.length == 8) {
+      final padded = clean.length == 6 ? 'FF$clean' : clean;
+      final val = int.tryParse(padded, radix: 16);
       if (val != null) {
         final hsv = HSVColor.fromColor(Color(val));
         setState(() {
@@ -128,151 +122,215 @@ class _ColorPickerDialogState extends State<ColorPickerDialog> {
     });
   }
 
+  void _updateSvFromOffset(Offset localPos, Size boxSize) {
+    _saturation = (localPos.dx / boxSize.width).clamp(0.0, 1.0);
+    _value = (1.0 - localPos.dy / boxSize.height).clamp(0.0, 1.0);
+    _onColorChanged();
+  }
+
   @override
   Widget build(BuildContext context) {
     final currentColor = _currentColor;
     final currentUiColor = currentColor.toUiColor();
+    final pureHueColor = HSVColor.fromAHSV(1.0, _hue, 1.0, 1.0).toColor();
 
-    return AlertDialog(
-      backgroundColor: StudioTheme.obsidianElevated,
-      title: Text(
-        widget.title,
-        style: const TextStyle(color: StudioTheme.textPrimary, fontSize: 16, fontWeight: FontWeight.bold),
-      ),
-      content: SizedBox(
-        width: 320,
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      child: GlassPod(
+        width: 360,
+        borderRadius: StudioRadius.island,
+        padding: const EdgeInsets.all(StudioSpace.lg),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Live preview & Hex code
+              // Header
               Row(
                 children: [
                   Container(
-                    width: 48,
-                    height: 48,
+                    width: 24,
+                    height: 24,
                     decoration: BoxDecoration(
                       color: currentUiColor,
-                      borderRadius: BorderRadius.circular(8),
+                      shape: BoxShape.circle,
                       border: Border.all(color: Colors.white30, width: 1.5),
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextField(
-                      controller: _hexController,
-                      style: const TextStyle(color: StudioTheme.textPrimary, fontFamily: 'monospace', fontSize: 14),
-                      decoration: const InputDecoration(
-                        labelText: 'Hex Code',
-                        labelStyle: TextStyle(color: StudioTheme.textSecondary, fontSize: 12),
-                        isDense: true,
-                        enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: StudioTheme.obsidianBorder)),
-                        focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: StudioTheme.accentCyan)),
-                      ),
-                      onSubmitted: _applyHex,
-                    ),
+                  const SizedBox(width: 10),
+                  Text(widget.title, style: StudioText.screenTitle),
+                  const Spacer(),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded, color: StudioTheme.textMuted, size: 18),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                    onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: StudioSpace.md),
 
-              // Hue slider (Color spectrum)
-              const Text('Hue', style: TextStyle(color: Colors.white70, fontSize: 12)),
-              Container(
-                height: 24,
-                margin: const EdgeInsets.symmetric(vertical: 4),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(4),
-                  gradient: const LinearGradient(
-                    colors: [
-                      Color(0xFFFF0000),
-                      Color(0xFFFFFF00),
-                      Color(0xFF00FF00),
-                      Color(0xFF00FFFF),
-                      Color(0xFF0000FF),
-                      Color(0xFFFF00FF),
-                      Color(0xFFFF0000),
-                    ],
-                  ),
-                ),
-                child: SliderTheme(
-                  data: SliderTheme.of(context).copyWith(
-                    trackShape: const RectangularSliderTrackShape(),
-                    trackHeight: 24,
-                    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 14),
-                    thumbColor: Colors.white,
-                    overlayShape: SliderComponentShape.noOverlay,
-                  ),
-                  child: Slider(
-                    value: _hue,
-                    min: 0,
-                    max: 360,
-                    onChanged: (val) {
-                      _hue = val;
-                      _onColorChanged();
-                    },
-                  ),
-                ),
+              // 2D Interactive Saturation × Brightness Square
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  const boxH = 168.0;
+                  final boxSize = Size(constraints.maxWidth, boxH);
+                  final thumbX = _saturation * boxSize.width;
+                  final thumbY = (1.0 - _value) * boxSize.height;
+
+                  return GestureDetector(
+                    onPanDown: (d) => _updateSvFromOffset(d.localPosition, boxSize),
+                    onPanUpdate: (d) => _updateSvFromOffset(d.localPosition, boxSize),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(StudioRadius.card),
+                      child: SizedBox(
+                        height: boxH,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            // Base Pure Hue
+                            ColoredBox(color: pureHueColor),
+                            // Left-to-right White -> Transparent saturation gradient
+                            const DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: [Colors.white, Color(0x00FFFFFF)],
+                                ),
+                              ),
+                            ),
+                            // Top-to-bottom Transparent -> Black brightness gradient
+                            const DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [Color(0x00000000), Colors.black],
+                                ),
+                              ),
+                            ),
+                            // Tactile Circular Color Loupe Indicator
+                            Positioned(
+                              left: (thumbX - 10).clamp(0.0, boxSize.width - 20),
+                              top: (thumbY - 10).clamp(0.0, boxSize.height - 20),
+                              child: Container(
+                                width: 20,
+                                height: 20,
+                                decoration: BoxDecoration(
+                                  color: currentUiColor,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: Colors.white, width: 2.5),
+                                  boxShadow: const [
+                                    BoxShadow(color: Colors.black54, blurRadius: 6),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
               ),
+              const SizedBox(height: StudioSpace.md),
 
-              // Saturation slider
-              const SizedBox(height: 8),
-              const Text('Saturation', style: TextStyle(color: StudioTheme.textSecondary, fontSize: 12)),
-              Slider(
-                value: _saturation,
-                min: 0.0,
-                max: 1.0,
-                activeColor: StudioTheme.accentCyan,
-                onChanged: (val) {
-                  _saturation = val;
+              // Rounded Hue Spectrum Bar
+              _buildSpectrumSlider(
+                label: 'Hue',
+                valueLabel: '${_hue.round()}°',
+                value: _hue,
+                min: 0,
+                max: 360,
+                gradient: const LinearGradient(
+                  colors: [
+                    Color(0xFFFF0000),
+                    Color(0xFFFFFF00),
+                    Color(0xFF00FF00),
+                    Color(0xFF00FFFF),
+                    Color(0xFF0000FF),
+                    Color(0xFFFF00FF),
+                    Color(0xFFFF0000),
+                  ],
+                ),
+                onChanged: (v) {
+                  _hue = v;
                   _onColorChanged();
                 },
               ),
+              const SizedBox(height: StudioSpace.sm),
 
-              // Brightness / Value slider
-              const Text('Brightness', style: TextStyle(color: StudioTheme.textSecondary, fontSize: 12)),
-              Slider(
-                value: _value,
-                min: 0.0,
-                max: 1.0,
-                activeColor: StudioTheme.accentCyan,
-                onChanged: (val) {
-                  _value = val;
-                  _onColorChanged();
-                },
-              ),
-
-              // Opacity / Alpha slider
-              const Text('Opacity', style: TextStyle(color: StudioTheme.textSecondary, fontSize: 12)),
-              Slider(
+              // Rounded Opacity / Alpha Bar
+              _buildSpectrumSlider(
+                label: 'Opacity',
+                valueLabel: '${(_alpha * 100).round()}%',
                 value: _alpha,
                 min: 0.0,
                 max: 1.0,
-                activeColor: StudioTheme.accentCyan,
-                onChanged: (val) {
-                  _alpha = val;
+                gradient: LinearGradient(
+                  colors: [
+                    pureHueColor.withValues(alpha: 0.0),
+                    pureHueColor,
+                  ],
+                ),
+                onChanged: (v) {
+                  _alpha = v;
                   _onColorChanged();
                 },
               ),
+              const SizedBox(height: StudioSpace.md),
 
-              const SizedBox(height: 8),
-              const Text('Swatches', style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 6),
+              // Hex Code Pill Row
+              Container(
+                height: StudioSize.inputHeight,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                decoration: BoxDecoration(
+                  color: StudioTheme.glassRecessedFill,
+                  borderRadius: BorderRadius.circular(StudioRadius.control),
+                  border: Border.all(color: StudioTheme.glassRimSubtle, width: 0.8),
+                ),
+                child: Row(
+                  children: [
+                    Text('HEX', style: StudioText.caption),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: _hexController,
+                        style: StudioText.monoReadout,
+                        textAlign: TextAlign.right,
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          border: InputBorder.none,
+                          contentPadding: EdgeInsets.zero,
+                        ),
+                        onSubmitted: _applyHex,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: StudioSpace.md),
+
+              // Curated Swatches
+              Text('Studio Swatches', style: StudioText.sectionHeader),
+              const SizedBox(height: StudioSpace.sm),
               Wrap(
-                spacing: 6,
-                runSpacing: 6,
+                spacing: 8,
+                runSpacing: 8,
                 children: [
                   for (final c in _presetPalette)
                     GestureDetector(
                       onTap: () => _selectPreset(c),
                       child: Container(
-                        width: 26,
-                        height: 26,
+                        width: 24,
+                        height: 24,
                         decoration: BoxDecoration(
                           color: c.toUiColor(),
                           shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white38),
+                          border: Border.all(
+                            color: currentColor == c ? Colors.white : Colors.white24,
+                            width: currentColor == c ? 2.0 : 1.0,
+                          ),
                         ),
                       ),
                     ),
@@ -280,45 +338,114 @@ class _ColorPickerDialogState extends State<ColorPickerDialog> {
               ),
 
               if (widget.documentColors.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                const Text('Document Colors', style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 6),
+                const SizedBox(height: StudioSpace.md),
+                Text('Document Palette', style: StudioText.sectionHeader),
+                const SizedBox(height: StudioSpace.sm),
                 Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
                     for (final c in widget.documentColors.take(12))
                       GestureDetector(
                         onTap: () => _selectPreset(c),
                         child: Container(
-                          width: 26,
-                          height: 26,
+                          width: 24,
+                          height: 24,
                           decoration: BoxDecoration(
                             color: c.toUiColor(),
                             shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white38),
+                            border: Border.all(color: Colors.white24),
                           ),
                         ),
                       ),
                   ],
                 ),
               ],
+
+              const SizedBox(height: StudioSpace.lg),
+              // Actions
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: Text(
+                      'Cancel',
+                      style: StudioText.label.copyWith(color: StudioTheme.textSecondary),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    onPressed: () => Navigator.of(context).pop(_currentColor),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: StudioTheme.accentAmber,
+                      foregroundColor: StudioTheme.obsidianVoid,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(StudioRadius.control),
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                    ),
+                    child: Text(
+                      'Apply Color',
+                      style: StudioText.label.copyWith(
+                        color: StudioTheme.obsidianVoid,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel', style: TextStyle(color: StudioTheme.textSecondary)),
+    );
+  }
+
+  Widget _buildSpectrumSlider({
+    required String label,
+    required String valueLabel,
+    required double value,
+    required double min,
+    required double max,
+    required Gradient gradient,
+    required ValueChanged<double> onChanged,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Text(label, style: StudioText.caption),
+            const Spacer(),
+            Text(valueLabel, style: StudioText.monoSmall),
+          ],
         ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(_currentColor),
-          style: FilledButton.styleFrom(
-            backgroundColor: StudioTheme.accentAmber,
-            foregroundColor: StudioTheme.obsidianVoid,
+        const SizedBox(height: 5),
+        Container(
+          height: 22,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(11),
+            gradient: gradient,
+            border: Border.all(color: StudioTheme.glassRimSubtle, width: 0.8),
           ),
-          child: const Text('Apply Color', style: TextStyle(fontWeight: FontWeight.w900)),
+          child: SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              trackShape: const RectangularSliderTrackShape(),
+              trackHeight: 22,
+              activeTrackColor: Colors.transparent,
+              inactiveTrackColor: Colors.transparent,
+              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 10, elevation: 3),
+              thumbColor: Colors.white,
+              overlayShape: SliderComponentShape.noOverlay,
+            ),
+            child: Slider(
+              value: value.clamp(min, max),
+              min: min,
+              max: max,
+              onChanged: onChanged,
+            ),
+          ),
         ),
       ],
     );

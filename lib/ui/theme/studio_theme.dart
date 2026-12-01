@@ -1,13 +1,119 @@
 import 'package:flutter/material.dart';
 
-/// Linear / Rive / Figma Dark Creative Studio Design System:
+/// Strict 4pt/8pt spatial rhythm tokens used across all studio panels and modals.
+class StudioSpace {
+  StudioSpace._();
+
+  static const double xs = 4.0;
+  static const double sm = 8.0;
+  static const double md = 12.0;
+  static const double lg = 16.0;
+  static const double xl = 24.0;
+}
+
+/// Concentric corner radius hierarchy (Linearity Curve / Move geometry):
+/// `island (20dp)` -> `card (14dp)` -> `control (10dp)` -> `pill (8dp)` -> `chip (6dp)`.
+class StudioRadius {
+  StudioRadius._();
+
+  static const double island = 20.0;
+  static const double card = 14.0;
+  static const double control = 10.0;
+  static const double pill = 8.0;
+  static const double chip = 6.0;
+}
+
+/// Tactile tablet-first sizing constants (generous touch/stylus ergonomics).
+class StudioSize {
+  StudioSize._();
+
+  static const double touchTarget = 40.0;
+  static const double inputHeight = 36.0;
+  static const double topBarHeight = 52.0;
+  static const double toolDockWidth = 60.0;
+  static const double inspectorWidth = 304.0;
+  static const double rulerThickness = 20.0;
+}
+
+/// Semantic typography scale built on bundled offline `Inter` (UI) and
+/// `JetBrainsMono` (tabular numeric readouts, timecodes, hex, and code).
+class StudioText {
+  StudioText._();
+
+  static const String sansFamily = 'Inter';
+  static const String monoFamily = 'JetBrainsMono';
+
+  static const TextStyle displayTitle = TextStyle(
+    fontFamily: sansFamily,
+    fontSize: 24,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.5,
+    height: 1.2,
+    color: StudioTheme.textPrimary,
+  );
+
+  static const TextStyle screenTitle = TextStyle(
+    fontFamily: sansFamily,
+    fontSize: 16,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.2,
+    color: StudioTheme.textPrimary,
+  );
+
+  static const TextStyle sectionHeader = TextStyle(
+    fontFamily: sansFamily,
+    fontSize: 12,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0.1,
+    color: StudioTheme.textSecondary,
+  );
+
+  static const TextStyle body = TextStyle(
+    fontFamily: sansFamily,
+    fontSize: 13,
+    fontWeight: FontWeight.w500,
+    color: StudioTheme.textPrimary,
+  );
+
+  static const TextStyle label = TextStyle(
+    fontFamily: sansFamily,
+    fontSize: 12,
+    fontWeight: FontWeight.w600,
+    color: StudioTheme.textPrimary,
+  );
+
+  static const TextStyle caption = TextStyle(
+    fontFamily: sansFamily,
+    fontSize: 11,
+    fontWeight: FontWeight.w500,
+    color: StudioTheme.textSecondary,
+  );
+
+  static const TextStyle monoReadout = TextStyle(
+    fontFamily: monoFamily,
+    fontSize: 11.5,
+    fontWeight: FontWeight.w600,
+    fontFeatures: [FontFeature.tabularFigures()],
+    color: StudioTheme.textPrimary,
+  );
+
+  static const TextStyle monoSmall = TextStyle(
+    fontFamily: monoFamily,
+    fontSize: 10,
+    fontWeight: FontWeight.w500,
+    fontFeatures: [FontFeature.tabularFigures()],
+    color: StudioTheme.textSecondary,
+  );
+}
+
+/// Linearity Curve / Move Dark Creative Studio Design System:
 /// - **Carbon Graphite Neutral Foundation (85%)**: Pure neutral dark zinc/graphite (`#0B0C0E` canvas void,
-///   `#121317` panel surface, `#191B20` soft tonal fill, `#22252C` hover/elevated pill) — zero muddy blue/teal cast.
-/// - **Electric Indigo / Violet Interactive Harmony (12%)**: `#6366F1` primary indigo & `#818CF8` bright periwinkle
+///   `#121317` panel surface, `#191B20` soft tonal fill, `#20232A` elevated pill).
+/// - **Electric Indigo / Violet Interactive Harmony (12%)**: `#6366F1` primary indigo & `#818CF8` periwinkle
 ///   for active tools, selection gizmos, motion trajectory curves, and focus states.
-/// - **Coral-Rose Focal & Keyframe Accent (3%)**: `#F43F5E` vibrant coral-rose & `#FB7185` soft rose
+/// - **Coral-Rose Focal & Keyframe Accent (3%)**: `#F43F5E` coral-rose & `#FB7185` soft rose
 ///   for keyframe diamonds (`◆`), `● Auto-Key` recording indicators, and primary CTAs.
-/// - **Borderless Matte Architecture**: Tonal surface contrast replaces noisy 1px box outlines.
+/// - **120Hz-Safe Dark Smoked Glassmorphism**: Translucent diagonal carbon gradients with `1px` specular rims.
 class StudioTheme {
   StudioTheme._();
 
@@ -16,7 +122,7 @@ class StudioTheme {
   static const Color obsidianSurface = Color(0xFF121317);
   static const Color obsidianElevated = Color(0xFF191B20);
   static const Color obsidianCard = Color(0xFF20232A);
-  /// Subtle tonal hairline used only where structural separation is needed (practically invisible `#1A1C22`).
+  /// Subtle tonal hairline used only where structural separation is needed.
   static const Color obsidianBorder = Color(0xFF1A1C22);
   static const Color obsidianBorderBright = Color(0xFF262932);
 
@@ -51,6 +157,7 @@ class StudioTheme {
     return ThemeData(
       brightness: Brightness.dark,
       useMaterial3: true,
+      fontFamily: StudioText.sansFamily,
       scaffoldBackgroundColor: obsidianVoid,
       canvasColor: obsidianSurface,
       dividerColor: obsidianBorder,
@@ -65,49 +172,56 @@ class StudioTheme {
         onSurface: textPrimary,
         error: dangerCrimson,
       ),
+      sliderTheme: SliderThemeData(
+        activeTrackColor: accentCyan,
+        inactiveTrackColor: obsidianCard,
+        thumbColor: textPrimary,
+        overlayColor: accentCyan.withValues(alpha: 0.16),
+        trackHeight: 4.0,
+        thumbShape: const RoundSliderThumbShape(
+          enabledThumbRadius: 7.5,
+          elevation: 3.0,
+        ),
+        overlayShape: const RoundSliderOverlayShape(overlayRadius: 14.0),
+      ),
       appBarTheme: const AppBarTheme(
         backgroundColor: obsidianSurface,
         foregroundColor: textPrimary,
         elevation: 0,
         scrolledUnderElevation: 0,
-        toolbarHeight: 48,
+        toolbarHeight: StudioSize.topBarHeight,
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: obsidianSurface,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(StudioRadius.island),
         ),
       ),
       popupMenuTheme: PopupMenuThemeData(
         color: obsidianElevated,
-        elevation: 10,
+        elevation: 14,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(StudioRadius.card),
+          side: const BorderSide(color: glassRimBorder, width: 1.0),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: obsidianElevated,
-        contentTextStyle: const TextStyle(
-          color: textPrimary,
-          fontSize: 12.5,
-          fontWeight: FontWeight.w500,
-        ),
+        contentTextStyle: StudioText.body.copyWith(fontSize: 12.5),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(StudioRadius.control),
+          side: const BorderSide(color: glassRimSubtle, width: 1.0),
         ),
         behavior: SnackBarBehavior.floating,
       ),
       tooltipTheme: TooltipThemeData(
         decoration: BoxDecoration(
           color: obsidianCard,
-          borderRadius: BorderRadius.circular(7),
+          borderRadius: BorderRadius.circular(StudioRadius.pill),
+          border: Border.all(color: glassRimSubtle, width: 0.8),
         ),
-        textStyle: const TextStyle(
-          color: textPrimary,
-          fontSize: 11.5,
-          fontWeight: FontWeight.w500,
-        ),
+        textStyle: StudioText.caption.copyWith(color: textPrimary),
       ),
     );
   }

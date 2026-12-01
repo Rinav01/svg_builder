@@ -55,16 +55,16 @@ class DocumentPainter extends CustomPainter {
         _paintArtboardGrid(canvas, artboardRect, bgColor);
       }
 
-      // Subtle tonal artboard boundary outline
+      // Crisp artboard boundary rim
       canvas.drawRect(
         artboardRect,
         Paint()
-          ..color = const Color(0xFF1F2229)
+          ..color = const Color(0xFF282C38)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.0,
       );
 
-      // Figma-style Artboard Title above top-left corner of artboard (outside the drawing area!)
+      // Linearity/Figma-style Artboard Stage Pill above top-left corner
       final stageLabel = documentTitle.isNotEmpty
           ? '$documentTitle  •  ${document.width.toInt()} × ${document.height.toInt()}'
           : '${document.width.toInt()} × ${document.height.toInt()}';
@@ -72,14 +72,15 @@ class DocumentPainter extends CustomPainter {
         text: TextSpan(
           text: stageLabel,
           style: const TextStyle(
-            color: Color(0xFF71717A),
-            fontSize: 11,
+            fontFamily: 'JetBrainsMono',
+            color: Color(0xFF8C8FA1),
+            fontSize: 10.5,
             fontWeight: FontWeight.w500,
           ),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      tp.paint(canvas, Offset(2, -tp.height - 6));
+      tp.paint(canvas, Offset(2, -tp.height - 8));
     } else if (document.background != null) {
       canvas.drawRect(
         artboardRect,
@@ -138,16 +139,32 @@ class DocumentPainter extends CustomPainter {
 
   void _paintArtboardGrid(Canvas canvas, Rect rect, Color bgColor) {
     final isLight = bgColor.computeLuminance() > 0.5;
-    final gridPaint = Paint()
-      ..color = isLight ? const Color(0x14000000) : const Color(0x18FFFFFF)
+    final minorPaint = Paint()
+      ..color = isLight ? const Color(0x0A000000) : const Color(0x0BFFFFFF)
+      ..strokeWidth = 0.75;
+    final majorPaint = Paint()
+      ..color = isLight ? const Color(0x18000000) : const Color(0x1AFFFFFF)
       ..strokeWidth = 1.0;
-    const step = 64.0;
-    for (double x = step; x < rect.width; x += step) {
-      canvas.drawLine(Offset(x, 0), Offset(x, rect.height), gridPaint);
+
+    const minorStep = 16.0;
+    const majorStep = 64.0;
+    for (double x = minorStep; x < rect.width; x += minorStep) {
+      final isMajor = (x % majorStep).abs() < 1e-3;
+      canvas.drawLine(Offset(x, 0), Offset(x, rect.height), isMajor ? majorPaint : minorPaint);
     }
-    for (double y = step; y < rect.height; y += step) {
-      canvas.drawLine(Offset(0, y), Offset(rect.width, y), gridPaint);
+    for (double y = minorStep; y < rect.height; y += minorStep) {
+      final isMajor = (y % majorStep).abs() < 1e-3;
+      canvas.drawLine(Offset(0, y), Offset(rect.width, y), isMajor ? majorPaint : minorPaint);
     }
+
+    // Subtle Center-Axis Crosshairs in muted Electric Indigo
+    final centerPaint = Paint()
+      ..color = const Color(0x2E818CF8)
+      ..strokeWidth = 1.0;
+    final cx = rect.width / 2;
+    final cy = rect.height / 2;
+    canvas.drawLine(Offset(cx, 0), Offset(cx, rect.height), centerPaint);
+    canvas.drawLine(Offset(0, cy), Offset(rect.width, cy), centerPaint);
   }
 
   void _paintNode(Canvas canvas, Node node, [double parentOpacity = 1.0]) {

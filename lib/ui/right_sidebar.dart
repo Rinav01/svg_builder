@@ -5,6 +5,7 @@ import 'layers_panel.dart';
 import 'properties_panel.dart';
 import 'theme/studio_theme.dart';
 import 'widgets/glass_pod.dart';
+import 'widgets/studio_icons.dart';
 
 enum SidebarTab { layers, properties }
 
@@ -16,7 +17,7 @@ class RightSidebar extends StatefulWidget {
     required this.controller,
     required this.onClose,
     this.initialTab = SidebarTab.properties,
-    this.width = 276,
+    this.width = StudioSize.inspectorWidth,
   });
 
   final EditorController controller;
@@ -52,14 +53,14 @@ class _RightSidebarState extends State<RightSidebar> {
 
         return GlassPod(
           width: widget.width,
-          borderRadius: 16,
+          borderRadius: StudioRadius.island,
           enableBlur: !highLoadPlaying,
           child: Column(
             children: [
               // Smoked Glass Segmented Switcher Header
               Container(
-                height: 50,
-                padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
+                height: 54,
+                padding: const EdgeInsets.fromLTRB(12, 10, 10, 8),
                 color: Colors.transparent,
                 child: Row(
                   children: [
@@ -68,21 +69,21 @@ class _RightSidebarState extends State<RightSidebar> {
                         padding: const EdgeInsets.all(3),
                         decoration: BoxDecoration(
                           color: StudioTheme.glassRecessedFill,
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(StudioRadius.control),
                           border: Border.all(color: StudioTheme.glassRimSubtle, width: 0.8),
                         ),
                         child: Row(
                           children: [
                             Expanded(
                               child: _segmentTab(
-                                Icons.tune_rounded,
+                                StudioIconType.inspector,
                                 'Inspector',
                                 SidebarTab.properties,
                               ),
                             ),
                             Expanded(
                               child: _segmentTab(
-                                Icons.layers_outlined,
+                                StudioIconType.layers,
                                 'Layers ($totalElements)',
                                 SidebarTab.layers,
                               ),
@@ -91,7 +92,7 @@ class _RightSidebarState extends State<RightSidebar> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 8),
                     IconButton(
                       icon: const Icon(Icons.close_rounded, size: 16, color: StudioTheme.textMuted),
                       tooltip: 'Hide Inspector',
@@ -99,7 +100,7 @@ class _RightSidebarState extends State<RightSidebar> {
                       padding: EdgeInsets.zero,
                       visualDensity: VisualDensity.compact,
                       style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                      constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                     ),
                   ],
                 ),
@@ -124,7 +125,7 @@ class _RightSidebarState extends State<RightSidebar> {
     );
   }
 
-  Widget _segmentTab(IconData icon, String title, SidebarTab tab) {
+  Widget _segmentTab(StudioIconType icon, String title, SidebarTab tab) {
     final isActive = _activeTab == tab;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -134,21 +135,21 @@ class _RightSidebarState extends State<RightSidebar> {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: isActive ? StudioTheme.obsidianCard : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(StudioRadius.pill),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
+            StudioIcon(
               icon,
-              size: 13,
+              size: 13.5,
               color: isActive ? StudioTheme.accentCyanBright : StudioTheme.textMuted,
             ),
-            const SizedBox(width: 5),
+            const SizedBox(width: 6),
             Flexible(
               child: Text(
                 title,
-                style: TextStyle(
+                style: StudioText.label.copyWith(
                   color: isActive ? StudioTheme.textPrimary : StudioTheme.textSecondary,
                   fontSize: 11.5,
                   fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,

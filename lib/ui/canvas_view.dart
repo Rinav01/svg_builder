@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import '../core/core.dart';
+import '../render/canvas_rulers_painter.dart';
 import '../render/document_painter.dart';
 import '../render/selection_overlay_painter.dart';
 import '../render/stroke_renderer.dart';
@@ -659,6 +660,16 @@ class _CanvasViewState extends State<CanvasView> {
             child: Stack(
               fit: StackFit.expand,
               children: [
+                // 0. Subtle Infinite Dot-Matrix Canvas Void
+                RepaintBoundary(
+                  child: CustomPaint(
+                    painter: InfiniteDotVoidPainter(
+                      viewportOffset: _viewportOffset,
+                      viewportScale: _viewportScale,
+                    ),
+                  ),
+                ),
+
                 // 1. Zoomed & Panned Document Scene Graph + Live Freehand Stroke (Isolated RepaintBoundary)
                 RepaintBoundary(
                   child: Transform(
@@ -733,6 +744,36 @@ class _CanvasViewState extends State<CanvasView> {
                     },
                   ),
                 ),
+
+                // 2a. Sleek Top & Left Screen-Space Coordinate Rulers with Live Selection Span
+                if (widget.controller.showRulers)
+                  IgnorePointer(
+                    child: RepaintBoundary(
+                      child: ListenableBuilder(
+                        listenable: highFreqListenable,
+                        builder: (context, _) {
+                          Bounds? selBounds;
+                          if (widget.controller.selectedNodeIds.isNotEmpty) {
+                            final evalDoc = widget.controller.renderedDocument;
+                            for (final id in widget.controller.selectedNodeIds) {
+                              final n = evalDoc.findById(id);
+                              if (n == null) continue;
+                              final m = concatTransforms(evalDoc.ancestry(id));
+                              final wb = n.localBounds.transformed(m);
+                              selBounds = selBounds == null ? wb : selBounds.union(wb);
+                            }
+                          }
+                          return CustomPaint(
+                            painter: CanvasRulersPainter(
+                              viewportOffset: _viewportOffset,
+                              viewportScale: _viewportScale,
+                              selectionWorldBounds: selBounds,
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
 
                 // 2b. Infinite Design Precision Pen Stabilizer Pill (when Pen tool is active)
                 if (widget.controller.currentTool == EditorTool.pen)

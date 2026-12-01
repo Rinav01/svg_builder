@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'editor_controller.dart';
 import 'theme/studio_theme.dart';
+import 'widgets/glass_pod.dart';
+import 'widgets/studio_icons.dart';
 
 /// Modal dialog for configuring timeline settings (Duration, FPS, Loop, and Frame Snapping).
 class TimelineSettingsDialog extends StatefulWidget {
@@ -62,14 +64,12 @@ class _TimelineSettingsDialogState extends State<TimelineSettingsDialog> {
     final totalFrames = (durVal * _fps).round();
 
     return Dialog(
-      backgroundColor: StudioTheme.obsidianElevated,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: StudioTheme.obsidianBorder),
-      ),
-      child: Container(
-        width: 380,
-        padding: const EdgeInsets.all(20),
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      child: GlassPod(
+        width: 396,
+        borderRadius: StudioRadius.island,
+        padding: const EdgeInsets.all(StudioSpace.lg),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -77,21 +77,18 @@ class _TimelineSettingsDialogState extends State<TimelineSettingsDialog> {
             // Header
             Row(
               children: [
-                const Icon(Icons.tune, color: StudioTheme.accentCyanBright, size: 22),
-                const SizedBox(width: 8),
-                const Text(
-                  'Timeline Settings',
-                  style: TextStyle(
-                    color: StudioTheme.textPrimary,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
+                const StudioIcon(
+                  StudioIconType.inspector,
+                  color: StudioTheme.accentCyanBright,
+                  size: 18,
                 ),
+                const SizedBox(width: 10),
+                const Text('Timeline Settings', style: StudioText.screenTitle),
                 const Spacer(),
                 IconButton(
-                  icon: const Icon(Icons.close, color: Colors.white60, size: 18),
+                  icon: const Icon(Icons.close_rounded, color: StudioTheme.textMuted, size: 18),
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
+                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                   onPressed: () => Navigator.pop(context),
                 ),
               ],

@@ -21,6 +21,7 @@ import 'timeline_view.dart';
 import 'tutorial/interactive_tutorial_controller.dart';
 import 'tutorial/interactive_tutorial_overlay.dart';
 import 'widgets/glass_pod.dart';
+import 'widgets/studio_icons.dart';
 
 class EditorScreen extends StatefulWidget {
   const EditorScreen({
@@ -614,10 +615,11 @@ class _EditorScreenState extends State<EditorScreen>
                         }
 
                         // Tablet Landscape Full-Bleed Canvas + Floating Island Pods (`>= 860dp`, e.g. TB336FU 2560x1600)
+                        final rulerPad = _controller.showRulers ? StudioSize.rulerThickness : 0.0;
                         final landscapeOverlayPad = EdgeInsets.fromLTRB(
-                          80,
-                          68,
-                          _showSidebar ? 314 : 16,
+                          84 + rulerPad,
+                          74 + rulerPad,
+                          _showSidebar ? StudioSize.inspectorWidth + 28 : 18,
                           timelineBottomSpace,
                         );
 
@@ -638,16 +640,16 @@ class _EditorScreenState extends State<EditorScreen>
 
                             // 3. Floating Top Studio Island Header Bar
                             Positioned(
-                              top: 10,
-                              left: 12,
+                              top: 10 + rulerPad,
+                              left: 12 + rulerPad,
                               right: 12,
                               child: _buildFloatingTopHeaderBar(),
                             ),
 
                             // 4. Floating Left Stylus Tool Capsule Pod
                             Positioned(
-                              top: 66,
-                              left: 12,
+                              top: 72 + rulerPad,
+                              left: 12 + rulerPad,
                               bottom: timelineBottomSpace,
                               child: _buildToolPalette(),
                             ),
@@ -655,19 +657,19 @@ class _EditorScreenState extends State<EditorScreen>
                             // 5. Floating Right Inspector Card Pod
                             if (_showSidebar)
                               Positioned(
-                                top: 66,
+                                top: 72 + rulerPad,
                                 right: 12,
                                 bottom: timelineBottomSpace,
                                 child: RightSidebar(
                                   controller: _controller,
-                                  width: 290,
+                                  width: StudioSize.inspectorWidth,
                                   onClose: () => setState(() => _showSidebar = false),
                                 ),
                               ),
 
                             // 6. Floating Bottom Timeline Dope-Sheet Pod
                             Positioned(
-                              left: 12,
+                              left: 12 + rulerPad,
                               right: 12,
                               bottom: 10,
                               child: TimelineView(controller: _controller),
@@ -691,13 +693,13 @@ class _EditorScreenState extends State<EditorScreen>
         _controller.isPlaying && _controller.document.animations.length > 80;
 
     return GlassPod(
-      height: 48,
-      borderRadius: 14,
+      height: StudioSize.topBarHeight,
+      borderRadius: StudioRadius.island,
       enableBlur: !highLoadPlaying,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10),
       child: Row(
         children: [
-          // Left: Back & Document Identity Pill
+          // Left: Back & Clean Document Identity Pill
           IconButton(
             icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 15, color: StudioTheme.textSecondary),
             tooltip: 'Back to Projects',
@@ -707,45 +709,29 @@ class _EditorScreenState extends State<EditorScreen>
           Flexible(
             child: InkWell(
               onTap: _promptRenameDocument,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(StudioRadius.control),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                height: 36,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
                 decoration: BoxDecoration(
                   color: StudioTheme.glassElevatedFill,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(StudioRadius.control),
                   border: Border.all(color: StudioTheme.glassRimSubtle, width: 0.8),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.gesture, size: 14, color: StudioTheme.accentCyanBright),
-                    const SizedBox(width: 7),
+                    const StudioIcon(
+                      StudioIconType.brandMark,
+                      size: 15,
+                      color: StudioTheme.accentCyanBright,
+                    ),
+                    const SizedBox(width: 8),
                     Flexible(
                       child: Text(
                         _controller.documentName,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: StudioTheme.textPrimary,
-                        ),
+                        style: StudioText.body.copyWith(fontWeight: FontWeight.w600),
                         overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: StudioTheme.obsidianVoid,
-                        borderRadius: BorderRadius.circular(5),
-                      ),
-                      child: Text(
-                        '${_controller.document.width.toInt()}×${_controller.document.height.toInt()}',
-                        style: const TextStyle(
-                          fontSize: 10,
-                          color: StudioTheme.textMuted,
-                          fontFamily: 'monospace',
-                          fontWeight: FontWeight.w600,
-                        ),
                       ),
                     ),
                   ],
@@ -1236,8 +1222,8 @@ class _EditorScreenState extends State<EditorScreen>
         final highLoadPlaying =
             _controller.isPlaying && _controller.document.animations.length > 80;
         return GlassPod(
-          width: 56,
-          borderRadius: 16,
+          width: StudioSize.toolDockWidth,
+          borderRadius: StudioRadius.island,
           enableBlur: !highLoadPlaying,
           child: Column(
             children: [
@@ -1249,46 +1235,46 @@ class _EditorScreenState extends State<EditorScreen>
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       _toolButton(
-                        icon: Icons.near_me_outlined,
+                        icon: StudioIconType.select,
                         tool: EditorTool.select,
                         tooltip: 'Select & Transform (V)',
                       ),
                       _toolButton(
-                        icon: Icons.timeline,
+                        icon: StudioIconType.nodeEdit,
                         tool: EditorTool.nodeEdit,
                         tooltip: 'Direct Node Edit (A)',
                       ),
                       _toolButton(
-                        icon: Icons.edit_outlined,
+                        icon: StudioIconType.pen,
                         tool: EditorTool.pen,
                         tooltip: 'Stylus Vector Pen (P)',
                       ),
                       _toolButton(
-                        icon: Icons.auto_fix_normal_outlined,
+                        icon: StudioIconType.eraser,
                         tool: EditorTool.eraser,
                         tooltip: 'Vector Eraser (E)',
                       ),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                        child: Container(height: 1, color: StudioTheme.obsidianElevated),
+                        child: Container(height: 1, color: StudioTheme.glassRimSubtle),
                       ),
                       _toolButton(
-                        icon: Icons.crop_square_rounded,
+                        icon: StudioIconType.rectangle,
                         tool: EditorTool.rectangle,
                         tooltip: 'Rectangle (R)',
                       ),
                       _toolButton(
-                        icon: Icons.circle_outlined,
+                        icon: StudioIconType.ellipse,
                         tool: EditorTool.ellipse,
                         tooltip: 'Ellipse (O)',
                       ),
                       _toolButton(
-                        icon: Icons.star_border_rounded,
+                        icon: StudioIconType.star,
                         tool: EditorTool.star,
                         tooltip: 'Star / Badge Polygon',
                       ),
                       _toolButton(
-                        icon: Icons.title,
+                        icon: StudioIconType.text,
                         tool: EditorTool.text,
                         tooltip: 'Text (T)',
                       ),
@@ -1298,7 +1284,7 @@ class _EditorScreenState extends State<EditorScreen>
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Container(height: 1, color: StudioTheme.obsidianElevated),
+                child: Container(height: 1, color: StudioTheme.glassRimSubtle),
               ),
               const SizedBox(height: 6),
               // Pen-only vs Touch Inking Pill Toggle
@@ -1312,18 +1298,19 @@ class _EditorScreenState extends State<EditorScreen>
                       _controller.penOnlyMode = !_controller.penOnlyMode;
                     });
                   },
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(StudioRadius.control),
                   child: Container(
-                    width: 38,
-                    height: 30,
+                    width: 42,
+                    height: 32,
+                    alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: _controller.penOnlyMode
                           ? StudioTheme.accentCyanSurface
-                          : StudioTheme.obsidianElevated,
-                      borderRadius: BorderRadius.circular(10),
+                          : StudioTheme.glassElevatedFill,
+                      borderRadius: BorderRadius.circular(StudioRadius.control),
                     ),
-                    child: Icon(
-                      _controller.penOnlyMode ? Icons.draw_outlined : Icons.touch_app_outlined,
+                    child: StudioIcon(
+                      _controller.penOnlyMode ? StudioIconType.stylus : StudioIconType.touch,
                       color: _controller.penOnlyMode
                           ? StudioTheme.accentCyanBright
                           : StudioTheme.textSecondary,
@@ -1357,11 +1344,12 @@ class _EditorScreenState extends State<EditorScreen>
                   message:
                       'Active Color & Brush (${_controller.brushSize.toInt()}px — Drag vertically to resize)',
                   child: Container(
-                    width: 42,
+                    width: 44,
                     padding: const EdgeInsets.symmetric(vertical: 6),
                     decoration: BoxDecoration(
-                      color: StudioTheme.obsidianElevated,
-                      borderRadius: BorderRadius.circular(12),
+                      color: StudioTheme.glassElevatedFill,
+                      borderRadius: BorderRadius.circular(StudioRadius.card),
+                      border: Border.all(color: StudioTheme.glassRimSubtle, width: 0.8),
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -1384,12 +1372,7 @@ class _EditorScreenState extends State<EditorScreen>
                         const SizedBox(height: 4),
                         Text(
                           '${_controller.brushSize.toInt()}px',
-                          style: const TextStyle(
-                            color: StudioTheme.textSecondary,
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w600,
-                            fontFamily: 'monospace',
-                          ),
+                          style: StudioText.monoSmall.copyWith(fontSize: 9.5),
                         ),
                       ],
                     ),
@@ -1455,7 +1438,7 @@ class _EditorScreenState extends State<EditorScreen>
   }
 
   Widget _toolButton({
-    required IconData icon,
+    required StudioIconType icon,
     required EditorTool tool,
     required String tooltip,
   }) {
@@ -1466,14 +1449,15 @@ class _EditorScreenState extends State<EditorScreen>
         message: tooltip,
         child: InkWell(
           onTap: () => _controller.currentTool = tool,
-          borderRadius: BorderRadius.circular(11),
+          borderRadius: BorderRadius.circular(StudioRadius.control),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 140),
-            width: 40,
-            height: 36,
+            width: 44,
+            height: 40,
+            alignment: Alignment.center,
             decoration: BoxDecoration(
               color: isSelected ? StudioTheme.accentCyan : Colors.transparent,
-              borderRadius: BorderRadius.circular(11),
+              borderRadius: BorderRadius.circular(StudioRadius.control),
               boxShadow: isSelected
                   ? [
                       BoxShadow(
@@ -1484,7 +1468,7 @@ class _EditorScreenState extends State<EditorScreen>
                     ]
                   : null,
             ),
-            child: Icon(
+            child: StudioIcon(
               icon,
               size: 18,
               color: isSelected ? StudioTheme.textPrimary : StudioTheme.textSecondary,

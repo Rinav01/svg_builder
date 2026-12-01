@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import '../core/core.dart';
+import '../core/core.dart' hide StrokeCap, StrokeJoin;
 import '../ui/editor_controller.dart';
 import '../ui/theme/studio_theme.dart';
 import '../ui/transform_handles.dart';
@@ -203,10 +203,19 @@ class SelectionOverlayPainter extends CustomPainter {
   }
 
   void _paintScreenSpaceSelections(Canvas canvas) {
+    final glowPaint = Paint()
+      ..color = StudioTheme.accentCyan.withValues(alpha: 0.22)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.5;
+
     final boxPaint = Paint()
       ..color = StudioTheme.accentCyanBright
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.25;
+      ..strokeWidth = 1.35;
+
+    final handleShadow = Paint()
+      ..color = Colors.black.withValues(alpha: 0.45)
+      ..style = PaintingStyle.fill;
 
     final handleFill = Paint()
       ..color = Colors.white
@@ -215,11 +224,7 @@ class SelectionOverlayPainter extends CustomPainter {
     final handleBorder = Paint()
       ..color = StudioTheme.accentCyan
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-
-    final rotFill = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.fill;
+      ..strokeWidth = 1.75;
 
     final stemPaint = Paint()
       ..color = StudioTheme.accentCyanBright
@@ -253,6 +258,7 @@ class SelectionOverlayPainter extends CustomPainter {
         ..lineTo(bl.dx, bl.dy)
         ..close();
 
+      canvas.drawPath(quadPath, glowPaint);
       canvas.drawPath(quadPath, boxPaint);
 
       // Rotation stem
@@ -263,25 +269,35 @@ class SelectionOverlayPainter extends CustomPainter {
       final rotScreen = _docToScreen(rotDoc);
       canvas.drawLine(midTop, rotScreen, stemPaint);
 
-      // Crisp 8x8 rounded square corner handles + 5px rotation circle
+      // Linearity-style circular tactile handles with soft shadow + curved rotation knob
       final handles = SelectionTransformHelper.getHandles(b);
       for (final h in handles) {
         final screenPos = _docToScreen(fullMatrix.apply(h.position));
         if (h.type == HandleType.rotation) {
-          canvas.drawCircle(screenPos, 5.0, rotFill);
-          canvas.drawCircle(screenPos, 5.0, handleBorder);
-        } else {
-          final rect = RRect.fromRectAndRadius(
-            Rect.fromCenter(center: screenPos, width: 8.5, height: 8.5),
-            const Radius.circular(2.0),
+          canvas.drawCircle(screenPos + const Offset(0, 1.5), 6.8, handleShadow);
+          canvas.drawCircle(screenPos, 6.4, handleFill);
+          canvas.drawCircle(screenPos, 6.4, handleBorder);
+          // Inner curved rotation arc indicator
+          canvas.drawArc(
+            Rect.fromCircle(center: screenPos, radius: 3.1),
+            -math.pi * 0.75,
+            math.pi * 1.35,
+            false,
+            Paint()
+              ..color = StudioTheme.accentCyan
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.2
+              ..strokeCap = StrokeCap.round,
           );
-          canvas.drawRRect(rect, handleFill);
-          canvas.drawRRect(rect, handleBorder);
+        } else {
+          canvas.drawCircle(screenPos + const Offset(0, 1.2), 5.2, handleShadow);
+          canvas.drawCircle(screenPos, 4.8, handleFill);
+          canvas.drawCircle(screenPos, 4.8, handleBorder);
         }
       }
 
-      // Clean Figma-style bottom dimension badge (`130 × 130` or `130 × 130 • 45°`)
-      final midBottom = Offset((bl.dx + br.dx) / 2, math.max(bl.dy, br.dy) + 16);
+      // Smoked-glass JetBrains Mono dimension badge (`130 × 130` or `130 × 130 • 45°`)
+      final midBottom = Offset((bl.dx + br.dx) / 2, math.max(bl.dy, br.dy) + 18);
       final worldW = (b.width * node.transform.scaleX).abs();
       final worldH = (b.height * node.transform.scaleY).abs();
       final rotDeg = node.transform.rotation;
@@ -292,21 +308,27 @@ class SelectionOverlayPainter extends CustomPainter {
       final tp = TextPainter(
         text: TextSpan(
           text: dimLabel,
-          style: const TextStyle(
-            color: StudioTheme.obsidianVoid,
+          style: StudioText.monoSmall.copyWith(
+            color: StudioTheme.textPrimary,
             fontSize: 10,
-            fontWeight: FontWeight.w700,
-            fontFamily: 'monospace',
+            fontWeight: FontWeight.w600,
           ),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
 
       final badgeRect = RRect.fromRectAndRadius(
-        Rect.fromCenter(center: midBottom, width: tp.width + 10, height: tp.height + 5),
-        const Radius.circular(4),
+        Rect.fromCenter(center: midBottom, width: tp.width + 14, height: tp.height + 7),
+        const Radius.circular(6),
       );
-      canvas.drawRRect(badgeRect, Paint()..color = StudioTheme.accentCyanBright);
+      canvas.drawRRect(badgeRect, Paint()..color = const Color(0xEB151720));
+      canvas.drawRRect(
+        badgeRect,
+        Paint()
+          ..color = StudioTheme.accentCyanBright.withValues(alpha: 0.45)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.0,
+      );
       tp.paint(canvas, Offset(midBottom.dx - tp.width / 2, midBottom.dy - tp.height / 2));
     }
   }

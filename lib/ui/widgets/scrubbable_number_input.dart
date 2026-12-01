@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/studio_theme.dart';
+import 'studio_icons.dart';
 
 /// A sleek, Figma/Rive-inspired drag-to-scrub numeric input field.
 ///
@@ -119,14 +120,16 @@ class _ScrubbableNumberInputState extends State<ScrubbableNumberInput> {
             : (widget.isKeyframed ? StudioTheme.accentAmberBright : StudioTheme.textPrimary));
 
     return Container(
-      height: 34,
-      padding: const EdgeInsets.only(left: 4),
+      height: StudioSize.inputHeight,
+      padding: const EdgeInsets.only(left: 5),
       decoration: BoxDecoration(
-        color: StudioTheme.obsidianVoid,
-        borderRadius: BorderRadius.circular(9),
+        color: StudioTheme.glassRecessedFill,
+        borderRadius: BorderRadius.circular(StudioRadius.control),
         border: Border.all(
-          color: activeBorderColor,
-          width: 1.2,
+          color: activeBorderColor != Colors.transparent
+              ? activeBorderColor
+              : StudioTheme.glassRimSubtle,
+          width: activeBorderColor != Colors.transparent ? 1.2 : 0.8,
         ),
       ),
       child: Row(
@@ -169,11 +172,11 @@ class _ScrubbableNumberInputState extends State<ScrubbableNumberInput> {
                   color: _isScrubbing
                       ? StudioTheme.accentAmberSurface
                       : StudioTheme.obsidianElevated,
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(StudioRadius.chip),
                 ),
                 child: Text(
                   widget.label,
-                  style: TextStyle(
+                  style: StudioText.caption.copyWith(
                     color: _isScrubbing
                         ? StudioTheme.accentAmberBright
                         : StudioTheme.textSecondary,
@@ -192,11 +195,9 @@ class _ScrubbableNumberInputState extends State<ScrubbableNumberInput> {
               focusNode: _focusNode,
               readOnly: widget.readOnly,
               textAlign: TextAlign.right,
-              style: TextStyle(
+              style: StudioText.monoReadout.copyWith(
                 color: valueColor,
                 fontSize: 12,
-                fontFamily: 'monospace',
-                fontWeight: FontWeight.w600,
               ),
               keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
               decoration: const InputDecoration(
@@ -212,15 +213,15 @@ class _ScrubbableNumberInputState extends State<ScrubbableNumberInput> {
           if (widget.onToggleKeyframe != null)
             InkWell(
               onTap: widget.onToggleKeyframe,
-              borderRadius: const BorderRadius.horizontal(right: Radius.circular(4)),
+              borderRadius: const BorderRadius.horizontal(right: Radius.circular(StudioRadius.control)),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                child: Icon(
-                  Icons.diamond,
-                  size: 9,
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
+                child: StudioIcon(
+                  StudioIconType.keyframe,
+                  size: 10,
                   color: widget.isKeyframed
                       ? StudioTheme.accentAmber
-                      : StudioTheme.textMuted.withAlpha(80),
+                      : StudioTheme.textMuted.withValues(alpha: 0.45),
                 ),
               ),
             ),

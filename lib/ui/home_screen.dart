@@ -10,6 +10,7 @@ import 'intro_engine_screen.dart';
 import 'onboarding_guide_dialog.dart';
 import 'theme/studio_theme.dart';
 import 'widgets/glass_pod.dart';
+import 'widgets/studio_icons.dart';
 
 /// Studio preset artboard template for "+ New File".
 class ArtboardPreset {
@@ -501,19 +502,22 @@ class _HomeScreenState extends State<HomeScreen> {
         title: Row(
           children: [
             Container(
-              width: 28,
-              height: 28,
+              width: 32,
+              height: 32,
+              alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: StudioTheme.accentCyanSurface,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(StudioRadius.control),
+                border: Border.all(color: StudioTheme.glassRimSubtle, width: 0.8),
               ),
-              child: const Icon(Icons.gesture, color: StudioTheme.accentCyanBright, size: 16),
+              child: const StudioIcon(
+                StudioIconType.brandMark,
+                color: StudioTheme.accentCyanBright,
+                size: 17,
+              ),
             ),
             const SizedBox(width: 10),
-            const Text(
-              'SVG Builder',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
-            ),
+            const Text('SVG Builder', style: StudioText.screenTitle),
           ],
         ),
         actions: [

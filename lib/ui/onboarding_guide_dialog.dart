@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'theme/studio_theme.dart';
+import 'widgets/glass_pod.dart';
 
 /// Interactive onboarding modal illustrating tablet gestures and S Pen mechanics.
 class OnboardingGuideDialog extends StatefulWidget {
@@ -65,15 +66,13 @@ class _OnboardingGuideDialogState extends State<OnboardingGuideDialog> {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      backgroundColor: StudioTheme.obsidianElevated,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: StudioTheme.obsidianBorder),
-      ),
-      child: Container(
-        width: 460,
-        height: 380,
-        padding: const EdgeInsets.all(24),
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      child: GlassPod(
+        width: 472,
+        height: 392,
+        borderRadius: StudioRadius.island,
+        padding: const EdgeInsets.all(StudioSpace.xl),
         child: Column(
           children: [
             // Page view

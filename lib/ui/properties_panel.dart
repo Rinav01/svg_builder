@@ -5,6 +5,7 @@ import 'color_picker_dialog.dart';
 import 'editor_controller.dart';
 import 'theme/studio_theme.dart';
 import 'widgets/scrubbable_number_input.dart';
+import 'widgets/studio_icons.dart';
 
 /// Clean, Figma/Rive-grade Properties Inspector Panel.
 class PropertiesPanel extends StatefulWidget {
@@ -24,6 +25,7 @@ class PropertiesPanel extends StatefulWidget {
 class _PropertiesPanelState extends State<PropertiesPanel> {
   EditorController get controller => widget.controller;
   double _activeFreehandSize = 8.0;
+  final Set<String> _collapsedSections = {};
 
   @override
   Widget build(BuildContext context) {
@@ -68,36 +70,36 @@ class _PropertiesPanelState extends State<PropertiesPanel> {
 
   Widget _buildAlignmentToolbar() {
     return Container(
-      height: 36,
+      height: 40,
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
       decoration: BoxDecoration(
         color: StudioTheme.glassElevatedFill,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(StudioRadius.card),
         border: Border.all(color: StudioTheme.glassRimSubtle, width: 0.8),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          _alignBtn(Icons.align_horizontal_left_rounded, 'Align Left', AlignmentTarget.left),
-          _alignBtn(Icons.align_horizontal_center_rounded, 'Align Horizontal Center', AlignmentTarget.centerHorizontal),
-          _alignBtn(Icons.align_horizontal_right_rounded, 'Align Right', AlignmentTarget.right),
-          Container(width: 1, height: 16, color: StudioTheme.glassRimSubtle),
-          _alignBtn(Icons.align_vertical_top_rounded, 'Align Top', AlignmentTarget.top),
-          _alignBtn(Icons.align_vertical_center_rounded, 'Align Vertical Center', AlignmentTarget.centerVertical),
-          _alignBtn(Icons.align_vertical_bottom_rounded, 'Align Bottom', AlignmentTarget.bottom),
+          _alignBtn(StudioIconType.alignLeft, 'Align Left', AlignmentTarget.left),
+          _alignBtn(StudioIconType.alignCenterH, 'Align Horizontal Center', AlignmentTarget.centerHorizontal),
+          _alignBtn(StudioIconType.alignRight, 'Align Right', AlignmentTarget.right),
+          Container(width: 1, height: 18, color: StudioTheme.glassRimSubtle),
+          _alignBtn(StudioIconType.alignTop, 'Align Top', AlignmentTarget.top),
+          _alignBtn(StudioIconType.alignCenterV, 'Align Vertical Center', AlignmentTarget.centerVertical),
+          _alignBtn(StudioIconType.alignBottom, 'Align Bottom', AlignmentTarget.bottom),
         ],
       ),
     );
   }
 
-  Widget _alignBtn(IconData icon, String tooltip, AlignmentTarget target) {
+  Widget _alignBtn(StudioIconType icon, String tooltip, AlignmentTarget target) {
     return IconButton(
-      icon: Icon(icon, size: 15, color: StudioTheme.textSecondary),
+      icon: StudioIcon(icon, size: 15, color: StudioTheme.textSecondary),
       tooltip: tooltip,
       padding: EdgeInsets.zero,
       visualDensity: VisualDensity.compact,
       style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-      constraints: const BoxConstraints(minWidth: 32, minHeight: 28),
+      constraints: const BoxConstraints(minWidth: 34, minHeight: 32),
       onPressed: () => controller.alignSelected(target),
     );
   }
@@ -108,37 +110,56 @@ class _PropertiesPanelState extends State<PropertiesPanel> {
     required List<Widget> children,
     Widget? trailing,
   }) {
+    final isCollapsed = _collapsedSections.contains(title);
     return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(10),
+      margin: const EdgeInsets.only(bottom: StudioSpace.md),
+      padding: const EdgeInsets.all(StudioSpace.md),
       decoration: BoxDecoration(
         color: StudioTheme.glassElevatedFill,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(StudioRadius.card),
         border: Border.all(color: StudioTheme.glassRimSubtle, width: 0.8),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Icon(icon, size: 13, color: StudioTheme.accentCyanBright),
-              const SizedBox(width: 6),
-              Text(
-                title,
-                style: const TextStyle(
-                  color: StudioTheme.textSecondary,
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              setState(() {
+                if (isCollapsed) {
+                  _collapsedSections.remove(title);
+                } else {
+                  _collapsedSections.add(title);
+                }
+              });
+            },
+            child: Row(
+              children: [
+                Icon(icon, size: 14, color: StudioTheme.accentCyanBright),
+                const SizedBox(width: 7),
+                Text(
+                  title,
+                  style: StudioText.sectionHeader.copyWith(
+                    color: StudioTheme.textPrimary,
+                    fontSize: 12,
+                  ),
                 ),
-              ),
-              if (trailing != null) ...[
                 const Spacer(),
-                trailing,
+                ?trailing,
+                Icon(
+                  isCollapsed
+                      ? Icons.keyboard_arrow_down_rounded
+                      : Icons.keyboard_arrow_up_rounded,
+                  size: 16,
+                  color: StudioTheme.textMuted,
+                ),
               ],
-            ],
+            ),
           ),
-          const SizedBox(height: 8),
-          ...children,
+          if (!isCollapsed) ...[
+            const SizedBox(height: 10),
+            ...children,
+          ],
         ],
       ),
     );
@@ -1025,6 +1046,12 @@ class _PropertiesPanelState extends State<PropertiesPanel> {
           title: 'Viewport Options',
           icon: Icons.grid_4x4_rounded,
           children: [
+            _toggleOptionRow(
+              label: 'Show Coordinate Rulers',
+              value: controller.showRulers,
+              onChanged: (_) => controller.toggleShowRulers(),
+            ),
+            const SizedBox(height: 6),
             _toggleOptionRow(
               label: 'Show Precision Grid',
               value: controller.showGrid,

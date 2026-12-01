@@ -139,6 +139,12 @@ class EditorController extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool showRulers = true;
+  void toggleShowRulers() {
+    showRulers = !showRulers;
+    notifyListeners();
+  }
+
   /// Live 120Hz Performance & Framerate Telemetry HUD overlay toggle.
   bool showPerformanceHud = false;
   void togglePerformanceHud() {

@@ -8,6 +8,8 @@ import '../services/compute_isolate_service.dart';
 import '../services/file_storage_service.dart';
 import 'editor_controller.dart';
 import 'theme/studio_theme.dart';
+import 'widgets/glass_pod.dart';
+import 'widgets/studio_icons.dart';
 
 enum ExportStudioFormat {
   lottie,
@@ -251,42 +253,39 @@ class _ExportStudioDialogState extends State<ExportStudioDialog>
             : evaluatedFrame);
 
     return Dialog(
-      backgroundColor: StudioTheme.obsidianSurface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-      ),
+      backgroundColor: Colors.transparent,
+      elevation: 0,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 780, maxHeight: 500),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // 1. Top Modal Header
-            Container(
-              height: 48,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              decoration: const BoxDecoration(
-                color: StudioTheme.obsidianSurface,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: StudioTheme.accentAmberSurface,
-                      borderRadius: BorderRadius.circular(7),
+        constraints: const BoxConstraints(maxWidth: 790, maxHeight: 516),
+        child: GlassPod(
+          borderRadius: StudioRadius.island,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // 1. Top Modal Header
+              Container(
+                height: 52,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                color: Colors.transparent,
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: StudioTheme.accentAmberSurface,
+                        borderRadius: BorderRadius.circular(StudioRadius.pill),
+                      ),
+                      child: const StudioIcon(
+                        StudioIconType.exportBolt,
+                        size: 15,
+                        color: StudioTheme.accentAmberBright,
+                      ),
                     ),
-                    child: const Icon(Icons.bolt, size: 15, color: StudioTheme.accentAmberBright),
-                  ),
-                  const SizedBox(width: 10),
-                  const Text(
-                    'Export & Developer Handoff Studio',
-                    style: TextStyle(
-                      color: StudioTheme.textPrimary,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
+                    const SizedBox(width: 10),
+                    const Text(
+                      'Export & Developer Handoff Studio',
+                      style: StudioText.screenTitle,
                     ),
-                  ),
                   const SizedBox(width: 10),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -558,6 +557,7 @@ class _ExportStudioDialogState extends State<ExportStudioDialog>
             ),
           ],
         ),
+      ),
       ),
     );
   }

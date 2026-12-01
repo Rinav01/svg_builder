@@ -9,6 +9,8 @@ import '../services/studio_tour_service.dart';
 import 'editor_screen.dart';
 import 'home_screen.dart';
 import 'theme/studio_theme.dart';
+import 'widgets/glass_pod.dart';
+import 'widgets/studio_icons.dart';
 
 /// Clean, editorial Live Vector Intro Showcase (Rive / Figma / Linear aesthetic).
 ///
@@ -176,23 +178,22 @@ class _IntroEngineScreenState extends State<IntroEngineScreen>
       child: Row(
         children: [
           Container(
-            width: 28,
-            height: 28,
+            width: 30,
+            height: 30,
+            alignment: Alignment.center,
             decoration: BoxDecoration(
               color: StudioTheme.accentCyanSurface,
-              borderRadius: BorderRadius.circular(7),
+              borderRadius: BorderRadius.circular(StudioRadius.pill),
+              border: Border.all(color: StudioTheme.glassRimSubtle, width: 0.8),
             ),
-            child: const Icon(Icons.gesture, color: StudioTheme.accentCyanBright, size: 15),
+            child: const StudioIcon(
+              StudioIconType.brandMark,
+              color: StudioTheme.accentCyanBright,
+              size: 16,
+            ),
           ),
           const SizedBox(width: 10),
-          const Text(
-            'SVG Builder',
-            style: TextStyle(
-              color: StudioTheme.textPrimary,
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
+          const Text('SVG Builder', style: StudioText.screenTitle),
           const SizedBox(width: 12),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
@@ -238,11 +239,9 @@ class _IntroEngineScreenState extends State<IntroEngineScreen>
   }
 
   Widget _buildLiveVectorViewportCard(Document evaluatedScene) {
-    return Container(
-      decoration: BoxDecoration(
-        color: StudioTheme.obsidianSurface,
-        borderRadius: BorderRadius.circular(14),
-      ),
+    return GlassPod(
+      borderRadius: StudioRadius.island,
+      enableBlur: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

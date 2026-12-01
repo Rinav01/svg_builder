@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart' hide Easing;
-import '../core/core.dart';
+import '../core/core.dart' hide StrokeCap, StrokeJoin;
 import 'theme/studio_theme.dart';
+import 'widgets/glass_pod.dart';
+import 'widgets/studio_icons.dart';
 
-/// Interactive modal dialog for selecting and previewing animation keyframe easing curves.
+/// Direct-manipulation Cubic Bezier Easing Curve Studio Modal.
+/// Supports dragging P1 (coral-rose) and P2 (electric indigo) handles directly
+/// on the 2D curve graph with S Pen or touch, plus 1-tap studio presets.
 class EasingPickerDialog extends StatefulWidget {
   const EasingPickerDialog({
     super.key,
@@ -17,6 +21,7 @@ class EasingPickerDialog extends StatefulWidget {
   }) {
     return showDialog<Easing>(
       context: context,
+      barrierColor: Colors.black54,
       builder: (context) => EasingPickerDialog(initialEasing: initialEasing),
     );
   }
@@ -32,6 +37,9 @@ class _EasingPickerDialogState extends State<EasingPickerDialog> {
   late double _y2;
   late bool _hold;
   String _selectedPreset = 'custom';
+  int? _draggingHandle; // 1 for P1, 2 for P2
+
+  static const Easing _bouncePreset = Easing.cubic(0.34, 1.56, 0.64, 1.0);
 
   @override
   void initState() {
@@ -47,6 +55,13 @@ class _EasingPickerDialogState extends State<EasingPickerDialog> {
   void _detectPreset() {
     if (_hold) {
       _selectedPreset = 'step';
+      return;
+    }
+    if ((_x1 - _bouncePreset.x1).abs() < 1e-3 &&
+        (_y1 - _bouncePreset.y1).abs() < 1e-3 &&
+        (_x2 - _bouncePreset.x2).abs() < 1e-3 &&
+        (_y2 - _bouncePreset.y2).abs() < 1e-3) {
+      _selectedPreset = 'bounce';
       return;
     }
     for (final entry in Easing.named.entries) {
@@ -68,6 +83,12 @@ class _EasingPickerDialogState extends State<EasingPickerDialog> {
       _selectedPreset = key;
       if (key == 'step') {
         _hold = true;
+      } else if (key == 'bounce') {
+        _hold = false;
+        _x1 = _bouncePreset.x1;
+        _y1 = _bouncePreset.y1;
+        _x2 = _bouncePreset.x2;
+        _y2 = _bouncePreset.y2;
       } else {
         _hold = false;
         final preset = Easing.named[key] ?? Easing.linear;
@@ -84,17 +105,51 @@ class _EasingPickerDialogState extends State<EasingPickerDialog> {
     return Easing.cubic(_x1, _y1, _x2, _y2);
   }
 
+  void _handleGraphPanStart(Offset pos, Size size) {
+    if (_hold) return;
+    const pad = 28.0;
+    final w = size.width - pad * 2;
+    final h = size.height - pad * 2;
+    final p1 = Offset(pad + _x1 * w, pad + h - _y1 * h);
+    final p2 = Offset(pad + _x2 * w, pad + h - _y2 * h);
+    final d1 = (pos - p1).distance;
+    final d2 = (pos - p2).distance;
+    if (d1 < 28 || d2 < 28) {
+      _draggingHandle = d1 <= d2 ? 1 : 2;
+    } else {
+      _draggingHandle = d1 <= d2 ? 1 : 2;
+    }
+    _handleGraphPanUpdate(pos, size);
+  }
+
+  void _handleGraphPanUpdate(Offset pos, Size size) {
+    if (_hold || _draggingHandle == null) return;
+    const pad = 28.0;
+    final w = size.width - pad * 2;
+    final h = size.height - pad * 2;
+    final nx = ((pos.dx - pad) / w).clamp(0.0, 1.0);
+    final ny = ((pad + h - pos.dy) / h).clamp(-0.5, 1.5);
+    setState(() {
+      if (_draggingHandle == 1) {
+        _x1 = nx;
+        _y1 = ny;
+      } else {
+        _x2 = nx;
+        _y2 = ny;
+      }
+      _selectedPreset = 'custom';
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      backgroundColor: StudioTheme.obsidianElevated,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: StudioTheme.obsidianBorder),
-      ),
-      child: Container(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      child: GlassPod(
         width: 440,
-        padding: const EdgeInsets.all(20),
+        borderRadius: StudioRadius.island,
+        padding: const EdgeInsets.all(StudioSpace.lg),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -102,64 +157,72 @@ class _EasingPickerDialogState extends State<EasingPickerDialog> {
             // Header
             Row(
               children: [
-                const Icon(Icons.show_chart, color: StudioTheme.accentCyanBright, size: 22),
-                const SizedBox(width: 8),
-                const Text(
-                  'Keyframe Easing',
-                  style: TextStyle(
-                    color: StudioTheme.textPrimary,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
+                const StudioIcon(
+                  StudioIconType.toPath,
+                  color: StudioTheme.accentCyanBright,
+                  size: 18,
                 ),
+                const SizedBox(width: 10),
+                const Text('Easing Curve Studio', style: StudioText.screenTitle),
                 const Spacer(),
                 IconButton(
-                  icon: const Icon(Icons.close, color: StudioTheme.textSecondary, size: 18),
+                  icon: const Icon(Icons.close_rounded, color: StudioTheme.textMuted, size: 18),
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
+                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                   onPressed: () => Navigator.pop(context),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: StudioSpace.md),
 
-            // Visual Curve Preview
+            // Interactive Direct-Drag 2D Bezier Curve Canvas
+            LayoutBuilder(
+              builder: (context, constraints) {
+                const graphH = 196.0;
+                final graphSize = Size(constraints.maxWidth, graphH);
+                return GestureDetector(
+                  onPanStart: (d) => _handleGraphPanStart(d.localPosition, graphSize),
+                  onPanUpdate: (d) => _handleGraphPanUpdate(d.localPosition, graphSize),
+                  onPanEnd: (_) => _draggingHandle = null,
+                  child: Container(
+                    height: graphH,
+                    decoration: BoxDecoration(
+                      color: StudioTheme.glassRecessedFill,
+                      borderRadius: BorderRadius.circular(StudioRadius.card),
+                      border: Border.all(color: StudioTheme.glassRimSubtle, width: 0.8),
+                    ),
+                    child: CustomPaint(
+                      painter: _CurvePreviewPainter(
+                        x1: _x1,
+                        y1: _y1,
+                        x2: _x2,
+                        y2: _y2,
+                        hold: _hold,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 10),
+
+            // CSS Cubic-Bezier Monospace Pill
             Center(
               child: Container(
-                width: 220,
-                height: 160,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: StudioTheme.obsidianVoid,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: StudioTheme.obsidianBorder),
+                  color: StudioTheme.glassRecessedFill,
+                  borderRadius: BorderRadius.circular(StudioRadius.pill),
                 ),
-                child: CustomPaint(
-                  painter: _CurvePreviewPainter(
-                    x1: _x1,
-                    y1: _y1,
-                    x2: _x2,
-                    y2: _y2,
-                    hold: _hold,
-                  ),
+                child: Text(
+                  _currentEasing.toCss(),
+                  style: StudioText.monoReadout.copyWith(color: StudioTheme.accentCyanBright),
                 ),
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: StudioSpace.md),
 
-            // Easing CSS description
-            Center(
-              child: Text(
-                _currentEasing.toCss(),
-                style: const TextStyle(
-                  color: Colors.white70,
-                  fontFamily: 'monospace',
-                  fontSize: 12,
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-
-            // Presets Wrap
+            // Preset Pills Wrap
             Wrap(
               spacing: 6,
               runSpacing: 6,
@@ -169,59 +232,42 @@ class _EasingPickerDialogState extends State<EasingPickerDialog> {
                 _presetChip('Ease', 'ease'),
                 _presetChip('Ease In', 'ease-in'),
                 _presetChip('Ease Out', 'ease-out'),
-                _presetChip('Ease In Out', 'ease-in-out'),
-                _presetChip('Step', 'step'),
+                _presetChip('Ease In-Out', 'ease-in-out'),
+                _presetChip('Bounce', 'bounce'),
+                _presetChip('Hold', 'step'),
               ],
             ),
-            const SizedBox(height: 14),
 
-            // Fine-tune sliders if not hold
-            if (!_hold) ...[
-              const Divider(color: Colors.white10),
-              Row(
-                children: [
-                  Expanded(
-                    child: _coordinateSlider('P1 (X, Y)', _x1, _y1, (x, y) {
-                      setState(() {
-                        _x1 = x;
-                        _y1 = y;
-                        _selectedPreset = 'custom';
-                      });
-                    }),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: _coordinateSlider('P2 (X, Y)', _x2, _y2, (x, y) {
-                      setState(() {
-                        _x2 = x;
-                        _y2 = y;
-                        _selectedPreset = 'custom';
-                      });
-                    }),
-                  ),
-                ],
-              ),
-            ],
-
-            const SizedBox(height: 16),
-
+            const SizedBox(height: StudioSpace.lg),
             // Action Buttons
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('Cancel', style: TextStyle(color: StudioTheme.textSecondary)),
+                  child: Text(
+                    'Cancel',
+                    style: StudioText.label.copyWith(color: StudioTheme.textSecondary),
+                  ),
                 ),
                 const SizedBox(width: 8),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
+                FilledButton(
+                  style: FilledButton.styleFrom(
                     backgroundColor: StudioTheme.accentAmber,
                     foregroundColor: StudioTheme.obsidianVoid,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(StudioRadius.control),
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                   ),
                   onPressed: () => Navigator.pop(context, _currentEasing),
-                  child: const Text('Apply Easing', style: TextStyle(fontWeight: FontWeight.w900)),
+                  child: Text(
+                    'Apply Curve',
+                    style: StudioText.label.copyWith(
+                      color: StudioTheme.obsidianVoid,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -233,76 +279,28 @@ class _EasingPickerDialogState extends State<EasingPickerDialog> {
 
   Widget _presetChip(String label, String key) {
     final isSelected = _selectedPreset == key;
-    return ChoiceChip(
-      label: Text(
-        label,
-        style: TextStyle(
-          fontSize: 11,
-          color: isSelected ? StudioTheme.obsidianVoid : StudioTheme.textSecondary,
-          fontWeight: isSelected ? FontWeight.w900 : FontWeight.normal,
+    return InkWell(
+      onTap: () => _applyPreset(key),
+      borderRadius: BorderRadius.circular(StudioRadius.pill),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 120),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: isSelected ? StudioTheme.accentCyan : StudioTheme.glassElevatedFill,
+          borderRadius: BorderRadius.circular(StudioRadius.pill),
+          border: Border.all(
+            color: isSelected ? StudioTheme.accentCyanBright : StudioTheme.glassRimSubtle,
+            width: 0.8,
+          ),
+        ),
+        child: Text(
+          label,
+          style: StudioText.caption.copyWith(
+            color: isSelected ? StudioTheme.textPrimary : StudioTheme.textSecondary,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+          ),
         ),
       ),
-      selected: isSelected,
-      selectedColor: StudioTheme.accentCyanBright,
-      backgroundColor: StudioTheme.obsidianSurface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-      onSelected: (_) => _applyPreset(key),
-    );
-  }
-
-  Widget _coordinateSlider(
-    String label,
-    double xVal,
-    double yVal,
-    void Function(double x, double y) onChanged,
-  ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          '$label: (${xVal.toStringAsFixed(2)}, ${yVal.toStringAsFixed(2)})',
-          style: const TextStyle(color: Colors.white60, fontSize: 11),
-        ),
-        Row(
-          children: [
-            const Text('X', style: TextStyle(color: Colors.white38, fontSize: 10)),
-            Expanded(
-              child: SliderTheme(
-                data: SliderTheme.of(context).copyWith(
-                  trackHeight: 2,
-                  thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
-                ),
-                child: Slider(
-                  value: xVal.clamp(0.0, 1.0),
-                  min: 0.0,
-                  max: 1.0,
-                  onChanged: (val) => onChanged(val, yVal),
-                ),
-              ),
-            ),
-          ],
-        ),
-        Row(
-          children: [
-            const Text('Y', style: TextStyle(color: Colors.white38, fontSize: 10)),
-            Expanded(
-              child: SliderTheme(
-                data: SliderTheme.of(context).copyWith(
-                  trackHeight: 2,
-                  thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
-                ),
-                child: Slider(
-                  value: yVal.clamp(-0.5, 1.5),
-                  min: -0.5,
-                  max: 1.5,
-                  onChanged: (val) => onChanged(xVal, val),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ],
     );
   }
 }
@@ -321,44 +319,47 @@ class _CurvePreviewPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const pad = 20.0;
+    const pad = 28.0;
     final w = size.width - pad * 2;
     final h = size.height - pad * 2;
 
-    // Grid boundary
     final gridPaint = Paint()
-      ..color = Colors.white12
+      ..color = Colors.white10
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1;
 
-    canvas.drawRect(Rect.fromLTWH(pad, pad, w, h), gridPaint);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(pad, pad, w, h), const Radius.circular(6)),
+      gridPaint,
+    );
     canvas.drawLine(Offset(pad, pad + h / 2), Offset(pad + w, pad + h / 2), gridPaint);
     canvas.drawLine(Offset(pad + w / 2, pad), Offset(pad + w / 2, pad + h), gridPaint);
 
-    // Diagonal reference
+    // Diagonal linear reference
     canvas.drawLine(
       Offset(pad, pad + h),
       Offset(pad + w, pad),
       Paint()
-        ..color = Colors.white.withValues(alpha: 0.05)
+        ..color = Colors.white.withValues(alpha: 0.07)
         ..strokeWidth = 1,
     );
 
-    Offset toPixel(double x, double y) {
-      return Offset(pad + x * w, pad + h - y * h);
-    }
+    Offset toPixel(double x, double y) => Offset(pad + x * w, pad + h - y * h);
 
     if (hold) {
-      // Step curve
-      final stepPaint = Paint()
-        ..color = StudioTheme.accentAmber
-        ..strokeWidth = 2.5
-        ..style = PaintingStyle.stroke;
       final stepPath = Path()
         ..moveTo(pad, pad + h)
         ..lineTo(pad + w, pad + h)
         ..lineTo(pad + w, pad);
-      canvas.drawPath(stepPath, stepPaint);
+      canvas.drawPath(
+        stepPath,
+        Paint()
+          ..color = StudioTheme.accentAmberBright
+          ..strokeWidth = 2.6
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..style = PaintingStyle.stroke,
+      );
       return;
     }
 
@@ -367,27 +368,58 @@ class _CurvePreviewPainter extends CustomPainter {
     final p2 = toPixel(x2, y2);
     final p3 = toPixel(1, 1);
 
-    // Control point guide lines
+    // Tangent lines
     final guidePaint = Paint()
-      ..color = StudioTheme.accentCyan.withValues(alpha: 0.45)
-      ..strokeWidth = 1;
+      ..color = StudioTheme.accentCyanBright.withValues(alpha: 0.45)
+      ..strokeWidth = 1.4;
     canvas.drawLine(p0, p1, guidePaint);
     canvas.drawLine(p3, p2, guidePaint);
 
-    // Control point handles
-    canvas.drawCircle(p1, 4, Paint()..color = StudioTheme.accentAmberBright);
-    canvas.drawCircle(p2, 4, Paint()..color = StudioTheme.accentCyanBright);
-
-    // Cubic bezier curve path
+    // Cubic bezier curve with subtle indigo halo
     final curvePath = Path()
       ..moveTo(p0.dx, p0.dy)
       ..cubicTo(p1.dx, p1.dy, p2.dx, p2.dy, p3.dx, p3.dy);
 
-    final curvePaint = Paint()
-      ..color = StudioTheme.accentCyanBright
-      ..strokeWidth = 2.5
-      ..style = PaintingStyle.stroke;
-    canvas.drawPath(curvePath, curvePaint);
+    canvas.drawPath(
+      curvePath,
+      Paint()
+        ..color = StudioTheme.accentCyan.withValues(alpha: 0.25)
+        ..strokeWidth = 6.0
+        ..strokeCap = StrokeCap.round
+        ..style = PaintingStyle.stroke,
+    );
+    canvas.drawPath(
+      curvePath,
+      Paint()
+        ..color = StudioTheme.accentCyanBright
+        ..strokeWidth = 2.6
+        ..strokeCap = StrokeCap.round
+        ..style = PaintingStyle.stroke,
+    );
+
+    // Start & End Anchor Dots
+    canvas.drawCircle(p0, 4.0, Paint()..color = StudioTheme.textPrimary);
+    canvas.drawCircle(p3, 4.0, Paint()..color = StudioTheme.textPrimary);
+
+    // Tactile Draggable Control Handles (P1 Coral-Rose, P2 Electric Indigo)
+    canvas.drawCircle(p1, 7.5, Paint()..color = StudioTheme.accentAmber);
+    canvas.drawCircle(
+      p1,
+      7.5,
+      Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.0,
+    );
+    canvas.drawCircle(p2, 7.5, Paint()..color = StudioTheme.accentCyan);
+    canvas.drawCircle(
+      p2,
+      7.5,
+      Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.0,
+    );
   }
 
   @override

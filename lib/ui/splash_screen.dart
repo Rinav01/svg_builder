@@ -79,6 +79,21 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
         child: Stack(
           fit: StackFit.expand,
           children: [
+            // Subtle Ambient Radial Studio Glow
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: Alignment(0.0, -0.15),
+                  radius: 0.72,
+                  colors: [
+                    Color(0x266366F1),
+                    Color(0x0CF43F5E),
+                    Color(0x000B0C0E),
+                  ],
+                  stops: [0.0, 0.45, 1.0],
+                ),
+              ),
+            ),
             // Center Emblem & Wordmark
             Center(
               child: AnimatedBuilder(
