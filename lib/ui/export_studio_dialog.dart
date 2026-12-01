@@ -9,7 +9,9 @@ import '../services/file_storage_service.dart';
 import 'editor_controller.dart';
 import 'theme/studio_theme.dart';
 import 'widgets/glass_pod.dart';
+import 'widgets/studio_feedback.dart';
 import 'widgets/studio_icons.dart';
+import 'widgets/studio_loaders.dart';
 
 enum ExportStudioFormat {
   lottie,
@@ -147,13 +149,13 @@ class _ExportStudioDialogState extends State<ExportStudioDialog>
 
   Future<void> _copyToClipboard() async {
     await Clipboard.setData(ClipboardData(text: _activeCode));
+    StudioHaptics.impact();
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Copied ${_format == ExportStudioFormat.lottie ? 'Lottie JSON' : 'SVG XML'} ($_payloadSizeKb) to clipboard',
-          ),
-        ),
+      StudioToast.show(
+        context,
+        'Copied ${_format == ExportStudioFormat.lottie ? 'Lottie JSON' : 'SVG XML'} ($_payloadSizeKb) to clipboard',
+        tone: StudioToastTone.success,
+        icon: Icons.copy_rounded,
       );
     }
   }
@@ -184,15 +186,21 @@ class _ExportStudioDialogState extends State<ExportStudioDialog>
         );
       }
       if (savedPath != null && mounted) {
-        Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Exported to $savedPath')),
+        StudioHaptics.impact();
+        StudioToast.show(
+          context,
+          'Exported to $savedPath',
+          tone: StudioToastTone.success,
+          icon: Icons.download_done_rounded,
         );
+        Navigator.pop(context);
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Export failed: $e')),
+        StudioToast.show(
+          context,
+          'Export failed: $e',
+          tone: StudioToastTone.error,
         );
       }
     }
@@ -236,8 +244,10 @@ class _ExportStudioDialogState extends State<ExportStudioDialog>
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Share failed: $e')),
+        StudioToast.show(
+          context,
+          'Share failed: $e',
+          tone: StudioToastTone.error,
         );
       }
     }
@@ -564,9 +574,7 @@ class _ExportStudioDialogState extends State<ExportStudioDialog>
 
   Widget _buildCodeInspectorBody() {
     if (_isCompiling) {
-      return const Center(
-        child: CircularProgressIndicator(color: StudioTheme.accentCyan),
-      );
+      return const StudioCodeInspectorSkeleton();
     }
 
     return Container(

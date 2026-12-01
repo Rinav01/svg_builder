@@ -5,7 +5,9 @@ import 'package:svg_builder/main.dart';
 import 'package:svg_builder/ui/color_picker_dialog.dart';
 import 'package:svg_builder/ui/easing_picker_dialog.dart';
 import 'package:svg_builder/ui/theme/studio_theme.dart';
+import 'package:svg_builder/ui/widgets/studio_feedback.dart';
 import 'package:svg_builder/ui/widgets/studio_icons.dart';
+import 'package:svg_builder/ui/widgets/studio_loaders.dart';
 
 void main() {
   testWidgets('App loads editor screen', (WidgetTester tester) async {
@@ -19,11 +21,12 @@ void main() {
     expect(find.text('SVG BUILDER'), findsOneWidget);
     expect(find.text('PRO STUDIO'), findsOneWidget);
 
-    // Tap SKIP to enter Intro Engine (uses continuous 60/120Hz Ticker, so use pump with duration)
+    // Tap SKIP to enter Home Dashboard directly
     await tester.tap(find.text('SKIP →'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('LIVE VECTOR INTRO ENGINE'), findsOneWidget);
+    expect(find.text('SVG Builder'), findsOneWidget);
+    expect(find.text('New File'), findsOneWidget);
   });
 
   testWidgets('StudioIcon renders all custom vector glyphs cleanly', (WidgetTester tester) async {
@@ -76,5 +79,71 @@ void main() {
     await tester.tap(find.text('Bounce'));
     await tester.pump();
     expect(find.text('Apply Curve'), findsOneWidget);
+  });
+
+  testWidgets('Custom studio skeletonizers and StudioVectorSpinner render cleanly', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: StudioTheme.darkTheme,
+        home: const Scaffold(
+          body: StudioProjectGridSkeleton(),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.byType(StudioShimmer), findsOneWidget);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: StudioTheme.darkTheme,
+        home: const Scaffold(
+          body: StudioCodeInspectorSkeleton(),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.byType(StudioVectorSpinner), findsOneWidget);
+  });
+
+  testWidgets('StudioToast renders floating GlassPod pill and dismisses cleanly', (WidgetTester tester) async {
+    var actionTapped = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: StudioTheme.darkTheme,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () {
+                StudioToast.show(
+                  context,
+                  'Exported SVG to /studio/logo.svg',
+                  tone: StudioToastTone.success,
+                  actionLabel: 'Undo',
+                  onAction: () => actionTapped = true,
+                );
+              },
+              child: const Text('Trigger Toast'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Trigger Toast'));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.text('Exported SVG to /studio/logo.svg'), findsOneWidget);
+    expect(find.text('Undo'), findsOneWidget);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pump();
+    expect(actionTapped, isTrue);
+    expect(find.text('Exported SVG to /studio/logo.svg'), findsNothing);
+    StudioToast.dismiss();
   });
 }

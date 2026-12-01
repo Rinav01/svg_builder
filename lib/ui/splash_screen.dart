@@ -1,13 +1,15 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
-import 'intro_engine_screen.dart';
+import '../render/canvas_rulers_painter.dart';
+import 'home_screen.dart';
 import 'theme/studio_theme.dart';
+import 'widgets/glass_pod.dart';
 
 /// Stage 2 Animated Flutter Studio Splash Screen.
 ///
 /// Seamlessly picks up from the Native Android Vector Launch Drawable (`splash_vector_logo.xml`)
-/// with matching Obsidian/Cyan/Amber geometry, animating progressive stroke draw-in
-/// and live Engine Initialization diagnostics before transitioning into [IntroEngineScreen].
+/// with matching Carbon Graphite / Electric Indigo / Coral-Rose geometry, dot-matrix studio void,
+/// smoked-glass emblem plinth, and a smooth 3.2-second gradient boot progress bar before
+/// entering [HomeScreen].
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -17,8 +19,7 @@ class SplashScreen extends StatefulWidget {
 
 class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
-  int _bootStageIndex = 0;
-  Timer? _stageTimer;
+  bool _hasNavigated = false;
 
   static const List<String> _bootStages = [
     'MOUNTING PURE DART VECTOR SCENE GRAPH...',
@@ -32,31 +33,23 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1800),
-    )..forward();
-
-    _stageTimer = Timer.periodic(const Duration(milliseconds: 420), (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-      if (_bootStageIndex < _bootStages.length - 1) {
-        setState(() {
-          _bootStageIndex++;
-        });
-      } else {
-        timer.cancel();
-        _navigateToIntroEngine();
-      }
-    });
+      duration: const Duration(milliseconds: 3200),
+    )
+      ..addStatusListener((status) {
+        if (status == AnimationStatus.completed) {
+          _navigateToDashboard();
+        }
+      })
+      ..forward();
   }
 
-  void _navigateToIntroEngine() {
-    if (!mounted) return;
+  void _navigateToDashboard() {
+    if (!mounted || _hasNavigated) return;
+    _hasNavigated = true;
     Navigator.of(context).pushReplacement(
       PageRouteBuilder<void>(
         transitionDuration: const Duration(milliseconds: 450),
-        pageBuilder: (context, animation, secondaryAnimation) => const IntroEngineScreen(),
+        pageBuilder: (context, animation, secondaryAnimation) => const HomeScreen(),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           return FadeTransition(opacity: animation, child: child);
         },
@@ -66,185 +59,262 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
 
   @override
   void dispose() {
-    _stageTimer?.cancel();
     _controller.dispose();
     super.dispose();
+  }
+
+  int _stageIndexFor(double progress) {
+    if (progress < 0.28) return 0;
+    if (progress < 0.60) return 1;
+    if (progress < 0.90) return 2;
+    return 3;
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: StudioTheme.obsidianVoid,
-      body: SafeArea(
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            // Subtle Ambient Radial Studio Glow
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: Alignment(0.0, -0.15),
-                  radius: 0.72,
-                  colors: [
-                    Color(0x266366F1),
-                    Color(0x0CF43F5E),
-                    Color(0x000B0C0E),
-                  ],
-                  stops: [0.0, 0.45, 1.0],
-                ),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          // 1. Subtle Infinite Dot-Matrix Studio Void
+          const RepaintBoundary(
+            child: CustomPaint(
+              painter: InfiniteDotVoidPainter(
+                viewportOffset: Offset.zero,
+                viewportScale: 1.0,
               ),
             ),
-            // Center Emblem & Wordmark
-            Center(
-              child: AnimatedBuilder(
-                animation: _controller,
-                builder: (context, _) {
-                  final progress = Curves.easeOutCubic.transform(_controller.value);
-                  return Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Animated Vector Emblem matching splash_vector_logo.xml
-                      SizedBox(
-                        width: 144,
-                        height: 144,
-                        child: CustomPaint(
-                          painter: _SplashEmblemPainter(progress: progress),
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      // Studio Wordmark
-                      Opacity(
-                        opacity: progress,
-                        child: Column(
-                          children: [
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
+          ),
+
+          // 2. Layered Ambient Indigo/Coral Radial Studio Glow
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                center: Alignment(0.0, -0.15),
+                radius: 0.72,
+                colors: [
+                  Color(0x2B6366F1),
+                  Color(0x10F43F5E),
+                  Color(0x000B0C0E),
+                ],
+                stops: [0.0, 0.45, 1.0],
+              ),
+            ),
+          ),
+
+          // 3. Center Emblem Plinth, Wordmark & Smooth Progress Bar Island
+          SafeArea(
+            child: AnimatedBuilder(
+              animation: _controller,
+              builder: (context, _) {
+                final rawProgress = _controller.value;
+                final emblemProgress = Curves.easeOutCubic.transform(
+                  (rawProgress / 0.65).clamp(0.0, 1.0),
+                );
+                final barProgress = Curves.easeInOutCubic.transform(rawProgress);
+                final pct = (barProgress * 100).round();
+                final stageIndex = _stageIndexFor(rawProgress);
+
+                return Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // Smoked-Glass Floating Emblem Plinth
+                          GlassPod(
+                            width: 148,
+                            height: 148,
+                            borderRadius: 32,
+                            enableBlur: false,
+                            tintColor: StudioTheme.glassIndigoTint,
+                            child: CustomPaint(
+                              painter: _SplashEmblemPainter(progress: emblemProgress),
+                            ),
+                          ),
+                          const SizedBox(height: 28),
+                          // Studio Wordmark
+                          Opacity(
+                            opacity: emblemProgress,
+                            child: Column(
                               children: [
-                                const Text(
-                                  'SVG BUILDER',
-                                  style: TextStyle(
-                                    color: StudioTheme.textPrimary,
-                                    fontSize: 24,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: 2.0,
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: StudioTheme.accentAmber,
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                  child: const Text(
-                                    'PRO STUDIO',
-                                    style: TextStyle(
-                                      color: StudioTheme.obsidianVoid,
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w900,
-                                      letterSpacing: 1.0,
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      'SVG BUILDER',
+                                      style: StudioText.displayTitle.copyWith(
+                                        fontSize: 26,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 1.8,
+                                      ),
                                     ),
+                                    const SizedBox(width: 12),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                      decoration: BoxDecoration(
+                                        color: StudioTheme.accentAmber,
+                                        borderRadius: BorderRadius.circular(StudioRadius.chip),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: StudioTheme.accentAmber.withValues(alpha: 0.35),
+                                            blurRadius: 12,
+                                            offset: const Offset(0, 3),
+                                          ),
+                                        ],
+                                      ),
+                                      child: Text(
+                                        'PRO STUDIO',
+                                        style: StudioText.caption.copyWith(
+                                          color: StudioTheme.obsidianVoid,
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: 1.1,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  '120HZ TABLET VECTOR ILLUSTRATION & KEYFRAME SUITE',
+                                  style: StudioText.monoSmall.copyWith(
+                                    color: StudioTheme.textSecondary,
+                                    fontSize: 10.5,
+                                    letterSpacing: 1.2,
                                   ),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 6),
-                            const Text(
-                              '120HZ TABLET VECTOR ILLUSTRATION & KEYFRAME SUITE',
-                              style: TextStyle(
-                                color: StudioTheme.textSecondary,
-                                fontSize: 11,
-                                fontFamily: 'monospace',
-                                letterSpacing: 1.1,
-                              ),
-                            ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                    ],
-                  );
-                },
-              ),
-            ),
-
-            // Bottom Engine Boot Diagnostics Bar + Skip Option
-            Positioned(
-              left: 32,
-              right: 32,
-              bottom: 32,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 460),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                    decoration: BoxDecoration(
-                      color: StudioTheme.obsidianSurface,
-                      borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: const BoxDecoration(
-                                color: StudioTheme.accentAmber,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                _bootStages[_bootStageIndex],
-                                style: const TextStyle(
-                                  color: StudioTheme.accentCyanBright,
-                                  fontSize: 10,
-                                  fontFamily: 'monospace',
-                                  fontWeight: FontWeight.w700,
+
+                    // 4. Floating Smoked-Glass Bottom Boot Progress Bar Island
+                    Positioned(
+                      left: 32,
+                      right: 32,
+                      bottom: 28,
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 496),
+                          child: GlassPod(
+                            borderRadius: StudioRadius.island,
+                            enableBlur: false,
+                            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      width: 8,
+                                      height: 8,
+                                      decoration: BoxDecoration(
+                                        color: StudioTheme.accentAmber,
+                                        shape: BoxShape.circle,
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: StudioTheme.accentAmber.withValues(alpha: 0.6),
+                                            blurRadius: 6,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        _bootStages[stageIndex],
+                                        style: StudioText.monoSmall.copyWith(
+                                          color: StudioTheme.accentCyanBright,
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      '$pct%',
+                                      style: StudioText.monoSmall.copyWith(
+                                        color: StudioTheme.textPrimary,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    InkWell(
+                                      onTap: _navigateToDashboard,
+                                      borderRadius: BorderRadius.circular(StudioRadius.chip),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                        decoration: BoxDecoration(
+                                          color: StudioTheme.glassElevatedFill,
+                                          borderRadius: BorderRadius.circular(StudioRadius.chip),
+                                          border: Border.all(color: StudioTheme.glassRimSubtle, width: 0.8),
+                                        ),
+                                        child: Text(
+                                          'SKIP →',
+                                          style: StudioText.monoSmall.copyWith(
+                                            color: StudioTheme.textPrimary,
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: _navigateToIntroEngine,
-                              style: TextButton.styleFrom(
-                                foregroundColor: StudioTheme.textSecondary,
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                minimumSize: Size.zero,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              ),
-                              child: const Text(
-                                'SKIP →',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontFamily: 'monospace',
-                                  fontWeight: FontWeight.w800,
+                                const SizedBox(height: 12),
+                                // Custom Glowing Gradient Progress Bar
+                                LayoutBuilder(
+                                  builder: (context, constraints) {
+                                    final fillWidth = (constraints.maxWidth * barProgress).clamp(0.0, constraints.maxWidth);
+                                    return Container(
+                                      height: 6,
+                                      decoration: BoxDecoration(
+                                        color: StudioTheme.glassRecessedFill,
+                                        borderRadius: BorderRadius.circular(3),
+                                      ),
+                                      alignment: Alignment.centerLeft,
+                                      child: Container(
+                                        width: fillWidth,
+                                        height: 6,
+                                        decoration: BoxDecoration(
+                                          borderRadius: BorderRadius.circular(3),
+                                          gradient: const LinearGradient(
+                                            colors: [
+                                              StudioTheme.accentCyan,
+                                              StudioTheme.accentCyanBright,
+                                              StudioTheme.accentAmberBright,
+                                            ],
+                                          ),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: StudioTheme.accentCyanBright.withValues(alpha: 0.45),
+                                              blurRadius: 8,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    );
+                                  },
                                 ),
-                              ),
+                              ],
                             ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(3),
-                          child: LinearProgressIndicator(
-                            value: (_bootStageIndex + 1) / _bootStages.length,
-                            minHeight: 4,
-                            backgroundColor: StudioTheme.obsidianVoid,
-                            valueColor: const AlwaysStoppedAnimation<Color>(StudioTheme.accentCyan),
                           ),
                         ),
-                      ],
+                      ),
                     ),
-                  ),
-                ),
-              ),
+                  ],
+                );
+              },
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -257,51 +327,73 @@ class _SplashEmblemPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Badge Container (144x144 viewport)
-    final cardRect = RRect.fromRectAndRadius(
-      const Rect.fromLTRB(12, 12, 132, 132),
-      const Radius.circular(24),
-    );
-    canvas.drawRRect(cardRect, Paint()..color = StudioTheme.obsidianSurface);
+    final sx = size.width / 144.0;
+    final sy = size.height / 144.0;
+    canvas.save();
+    canvas.scale(sx, sy);
 
-    // Cool Teal-Cyan Bezier Orbit Ring
+    // Electric Indigo Bezier Orbit Ring
     final bezierPath = Path()
-      ..moveTo(34, 98)
-      ..cubicTo(34, 48, 110, 48, 110, 98);
+      ..moveTo(32, 100)
+      ..cubicTo(32, 46, 112, 46, 112, 100);
     canvas.drawPath(
       bezierPath,
       Paint()
-        ..color = StudioTheme.accentCyan
+        ..color = StudioTheme.accentCyan.withValues(alpha: 0.28)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 9.0
+        ..strokeCap = StrokeCap.round,
+    );
+    canvas.drawPath(
+      bezierPath,
+      Paint()
+        ..color = StudioTheme.accentCyanBright
         ..style = PaintingStyle.stroke
         ..strokeWidth = 4.5
         ..strokeCap = StrokeCap.round,
     );
 
     // Bezier Handle Tangent Line & Control Nodes
-    final span = 36.0 * progress;
+    final span = 38.0 * progress;
     canvas.drawLine(
       Offset(72 - span, 56),
       Offset(72 + span, 56),
       Paint()
-        ..color = StudioTheme.accentCyanBright
+        ..color = StudioTheme.accentCyanBright.withValues(alpha: 0.85)
         ..strokeWidth = 2.0,
     );
     canvas.drawCircle(
       Offset(72 - span, 56),
-      5.0,
-      Paint()..color = StudioTheme.accentCyanBright,
+      5.2,
+      Paint()..color = StudioTheme.textPrimary,
+    );
+    canvas.drawCircle(
+      Offset(72 - span, 56),
+      5.2,
+      Paint()
+        ..color = StudioTheme.accentCyan
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.8,
     );
     canvas.drawCircle(
       Offset(72 + span, 56),
-      5.0,
-      Paint()..color = StudioTheme.accentCyanBright,
+      5.2,
+      Paint()..color = StudioTheme.textPrimary,
+    );
+    canvas.drawCircle(
+      Offset(72 + span, 56),
+      5.2,
+      Paint()
+        ..color = StudioTheme.accentCyan
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.8,
     );
 
-    // Shining Electric Amber-Gold Center Keyframe Diamond & Pen Nib
+    // Coral-Rose Center Keyframe Diamond & Pen Nib
     final nibPath = Path()
-      ..moveTo(72, 34)
+      ..moveTo(72, 32)
       ..lineTo(94, 64)
-      ..lineTo(72, 110)
+      ..lineTo(72, 112)
       ..lineTo(50, 64)
       ..close();
     canvas.drawPath(nibPath, Paint()..color = StudioTheme.accentAmber);
@@ -310,18 +402,20 @@ class _SplashEmblemPainter extends CustomPainter {
       Paint()
         ..color = StudioTheme.accentAmberBright
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.0,
+        ..strokeWidth = 1.8,
     );
 
     // Inner Nib Eyelet & Slit
     canvas.drawCircle(const Offset(72, 58), 5.0, Paint()..color = StudioTheme.obsidianVoid);
     canvas.drawLine(
-      const Offset(72, 34),
+      const Offset(72, 32),
       const Offset(72, 54),
       Paint()
         ..color = StudioTheme.obsidianVoid
         ..strokeWidth = 2.5,
     );
+
+    canvas.restore();
   }
 
   @override

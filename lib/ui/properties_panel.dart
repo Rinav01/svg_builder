@@ -5,6 +5,7 @@ import 'color_picker_dialog.dart';
 import 'editor_controller.dart';
 import 'theme/studio_theme.dart';
 import 'widgets/scrubbable_number_input.dart';
+import 'widgets/studio_feedback.dart';
 import 'widgets/studio_icons.dart';
 
 /// Clean, Figma/Rive-grade Properties Inspector Panel.
@@ -100,7 +101,10 @@ class _PropertiesPanelState extends State<PropertiesPanel> {
       visualDensity: VisualDensity.compact,
       style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
       constraints: const BoxConstraints(minWidth: 34, minHeight: 32),
-      onPressed: () => controller.alignSelected(target),
+      onPressed: () {
+        StudioHaptics.selection();
+        controller.alignSelected(target);
+      },
     );
   }
 

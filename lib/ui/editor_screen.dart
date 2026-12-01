@@ -21,6 +21,7 @@ import 'timeline_view.dart';
 import 'tutorial/interactive_tutorial_controller.dart';
 import 'tutorial/interactive_tutorial_overlay.dart';
 import 'widgets/glass_pod.dart';
+import 'widgets/studio_feedback.dart';
 import 'widgets/studio_icons.dart';
 
 class EditorScreen extends StatefulWidget {
@@ -49,6 +50,20 @@ class _EditorScreenState extends State<EditorScreen>
   late final AutoSaveService _autoSaveService;
   CollaborationService? _collabService;
   bool _showSidebar = true;
+  bool _isFocusMode = false;
+
+  void _toggleFocusMode() {
+    StudioHaptics.selection();
+    setState(() => _isFocusMode = !_isFocusMode);
+    if (_isFocusMode) {
+      StudioToast.show(
+        context,
+        'Focus Mode — tap corner pill or press Tab to restore tools',
+        tone: StudioToastTone.info,
+        icon: Icons.fullscreen_rounded,
+      );
+    }
+  }
 
   @override
   void initState() {
@@ -125,15 +140,12 @@ class _EditorScreenState extends State<EditorScreen>
         if (!mounted) return;
         // If the latest saved draft has content (e.g. shapes), prompt or restore
         if (doc.layers.isNotEmpty && doc.layers.any((l) => l is GroupNode && l.children.isNotEmpty)) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Auto-restored draft: ${latest.name}'),
-              duration: const Duration(seconds: 3),
-              action: SnackBarAction(
-                label: 'Dismiss',
-                onPressed: () {},
-              ),
-            ),
+          StudioToast.show(
+            context,
+            'Auto-restored draft: ${latest.name}',
+            tone: StudioToastTone.info,
+            icon: Icons.restore_rounded,
+            duration: const Duration(seconds: 3),
           );
           _controller.reset(doc);
           _controller.setDocumentName(latest.name);
@@ -206,15 +218,17 @@ class _EditorScreenState extends State<EditorScreen>
       final doc = await FileStorageService.openProjectOrSvg();
       if (doc != null && mounted) {
         _controller.reset(doc);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Loaded document successfully')),
+        StudioHaptics.impact();
+        StudioToast.show(
+          context,
+          'Loaded document successfully',
+          tone: StudioToastTone.success,
+          icon: Icons.folder_open_rounded,
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to load file: $e')),
-        );
+        StudioToast.show(context, 'Failed to load file: $e', tone: StudioToastTone.error);
       }
     }
   }
@@ -223,15 +237,17 @@ class _EditorScreenState extends State<EditorScreen>
     try {
       final path = await FileStorageService.saveProjectFile(_controller.document);
       if (path != null && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Saved project to $path')),
+        StudioHaptics.impact();
+        StudioToast.show(
+          context,
+          'Saved project to $path',
+          tone: StudioToastTone.success,
+          icon: Icons.save_rounded,
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to save project: $e')),
-        );
+        StudioToast.show(context, 'Failed to save project: $e', tone: StudioToastTone.error);
       }
     }
   }
@@ -240,15 +256,17 @@ class _EditorScreenState extends State<EditorScreen>
     try {
       final path = await FileStorageService.exportSvgFile(_controller.renderedDocument);
       if (path != null && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Exported SVG to $path')),
+        StudioHaptics.impact();
+        StudioToast.show(
+          context,
+          'Exported SVG to $path',
+          tone: StudioToastTone.success,
+          icon: Icons.code_rounded,
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to export SVG: $e')),
-        );
+        StudioToast.show(context, 'Failed to export SVG: $e', tone: StudioToastTone.error);
       }
     }
   }
@@ -327,15 +345,17 @@ class _EditorScreenState extends State<EditorScreen>
         transparent: transparent,
       );
       if (path != null && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Exported PNG to $path')),
+        StudioHaptics.impact();
+        StudioToast.show(
+          context,
+          'Exported PNG to $path',
+          tone: StudioToastTone.success,
+          icon: Icons.image_outlined,
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to export PNG: $e')),
-        );
+        StudioToast.show(context, 'Failed to export PNG: $e', tone: StudioToastTone.error);
       }
     }
   }
@@ -414,9 +434,7 @@ class _EditorScreenState extends State<EditorScreen>
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to share: $e')),
-        );
+        StudioToast.show(context, 'Failed to share: $e', tone: StudioToastTone.error);
       }
     }
   }
@@ -425,15 +443,17 @@ class _EditorScreenState extends State<EditorScreen>
     try {
       final path = await FileStorageService.exportLottieFile(_controller.document);
       if (path != null && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Exported Lottie to $path')),
+        StudioHaptics.impact();
+        StudioToast.show(
+          context,
+          'Exported Lottie to $path',
+          tone: StudioToastTone.success,
+          icon: Icons.animation,
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to export Lottie: $e')),
-        );
+        StudioToast.show(context, 'Failed to export Lottie: $e', tone: StudioToastTone.error);
       }
     }
   }
@@ -534,6 +554,13 @@ class _EditorScreenState extends State<EditorScreen>
               return null;
             },
           ),
+          ToggleFocusModeIntent: CallbackAction<ToggleFocusModeIntent>(
+            onInvoke: (_) {
+              if (_isTextInputFocused) return null;
+              _toggleFocusMode();
+              return null;
+            },
+          ),
         },
         child: Focus(
           autofocus: true,
@@ -554,12 +581,14 @@ class _EditorScreenState extends State<EditorScreen>
                         final timelineBottomSpace = _controller.isTimelineCollapsed ? 66.0 : 236.0;
 
                         if (isPortraitOrNarrow) {
-                          final portraitOverlayPad = EdgeInsets.fromLTRB(
-                            14,
-                            118,
-                            14,
-                            _showSidebar ? 260 : timelineBottomSpace,
-                          );
+                          final portraitOverlayPad = _isFocusMode
+                              ? const EdgeInsets.all(14)
+                              : EdgeInsets.fromLTRB(
+                                  14,
+                                  118,
+                                  14,
+                                  _showSidebar ? 260 : timelineBottomSpace,
+                                );
                           return Stack(
                             fit: StackFit.expand,
                             children: [
@@ -578,7 +607,11 @@ class _EditorScreenState extends State<EditorScreen>
                                 top: 8,
                                 left: 10,
                                 right: 10,
-                                child: _buildFloatingTopHeaderBar(),
+                                child: _animatedChromePod(
+                                  visible: !_isFocusMode,
+                                  hiddenOffset: const Offset(0, -1.2),
+                                  child: _buildFloatingTopHeaderBar(),
+                                ),
                               ),
 
                               // 3. Floating Horizontal Tool Ribbon Pod
@@ -586,42 +619,63 @@ class _EditorScreenState extends State<EditorScreen>
                                 top: 62,
                                 left: 10,
                                 right: 10,
-                                child: _buildHorizontalToolRibbon(),
+                                child: _animatedChromePod(
+                                  visible: !_isFocusMode,
+                                  hiddenOffset: const Offset(0, -1.2),
+                                  child: _buildHorizontalToolRibbon(),
+                                ),
                               ),
 
                               // 4. Floating Inspector Drawer Sheet (above Timeline when open)
-                              if (_showSidebar)
-                                Positioned(
-                                  left: 10,
-                                  right: 10,
-                                  bottom: timelineBottomSpace,
-                                  height: 240,
+                              Positioned(
+                                left: 10,
+                                right: 10,
+                                bottom: timelineBottomSpace,
+                                height: 240,
+                                child: _animatedChromePod(
+                                  visible: _showSidebar && !_isFocusMode,
+                                  hiddenOffset: const Offset(0, 0.35),
                                   child: RightSidebar(
                                     controller: _controller,
                                     width: double.infinity,
                                     onClose: () => setState(() => _showSidebar = false),
                                   ),
                                 ),
+                              ),
 
                               // 5. Floating Bottom Timeline Dope-Sheet Island
                               Positioned(
                                 left: 10,
                                 right: 10,
                                 bottom: 8,
-                                child: TimelineView(controller: _controller),
+                                child: _animatedChromePod(
+                                  visible: !_isFocusMode,
+                                  hiddenOffset: const Offset(0, 1.2),
+                                  child: TimelineView(controller: _controller),
+                                ),
                               ),
+
+                              // 6. Focus Mode Exit Floating Pill
+                              if (_isFocusMode)
+                                Positioned(
+                                  top: 12,
+                                  right: 12,
+                                  child: _buildFocusModeExitPill(),
+                                ),
                             ],
                           );
                         }
 
                         // Tablet Landscape Full-Bleed Canvas + Floating Island Pods (`>= 860dp`, e.g. TB336FU 2560x1600)
                         final rulerPad = _controller.showRulers ? StudioSize.rulerThickness : 0.0;
-                        final landscapeOverlayPad = EdgeInsets.fromLTRB(
-                          84 + rulerPad,
-                          74 + rulerPad,
-                          _showSidebar ? StudioSize.inspectorWidth + 28 : 18,
-                          timelineBottomSpace,
-                        );
+                        final landscapeOverlayPad = _isFocusMode
+                            ? EdgeInsets.fromLTRB(18 + rulerPad, 18 + rulerPad, 18, 18)
+                            : EdgeInsets.fromLTRB(
+                                84 + rulerPad,
+                                74 + rulerPad,
+                                _showSidebar ? StudioSize.inspectorWidth + 28 : 18,
+                                timelineBottomSpace,
+                              );
 
                         return Stack(
                           fit: StackFit.expand,
@@ -643,7 +697,11 @@ class _EditorScreenState extends State<EditorScreen>
                               top: 10 + rulerPad,
                               left: 12 + rulerPad,
                               right: 12,
-                              child: _buildFloatingTopHeaderBar(),
+                              child: _animatedChromePod(
+                                visible: !_isFocusMode,
+                                hiddenOffset: const Offset(0, -1.2),
+                                child: _buildFloatingTopHeaderBar(),
+                              ),
                             ),
 
                             // 4. Floating Left Stylus Tool Capsule Pod
@@ -651,29 +709,48 @@ class _EditorScreenState extends State<EditorScreen>
                               top: 72 + rulerPad,
                               left: 12 + rulerPad,
                               bottom: timelineBottomSpace,
-                              child: _buildToolPalette(),
+                              child: _animatedChromePod(
+                                visible: !_isFocusMode,
+                                hiddenOffset: const Offset(-1.2, 0),
+                                child: _buildToolPalette(),
+                              ),
                             ),
 
                             // 5. Floating Right Inspector Card Pod
-                            if (_showSidebar)
-                              Positioned(
-                                top: 72 + rulerPad,
-                                right: 12,
-                                bottom: timelineBottomSpace,
+                            Positioned(
+                              top: 72 + rulerPad,
+                              right: 12,
+                              bottom: timelineBottomSpace,
+                              child: _animatedChromePod(
+                                visible: _showSidebar && !_isFocusMode,
+                                hiddenOffset: const Offset(1.15, 0),
                                 child: RightSidebar(
                                   controller: _controller,
                                   width: StudioSize.inspectorWidth,
                                   onClose: () => setState(() => _showSidebar = false),
                                 ),
                               ),
+                            ),
 
                             // 6. Floating Bottom Timeline Dope-Sheet Pod
                             Positioned(
                               left: 12 + rulerPad,
                               right: 12,
                               bottom: 10,
-                              child: TimelineView(controller: _controller),
+                              child: _animatedChromePod(
+                                visible: !_isFocusMode,
+                                hiddenOffset: const Offset(0, 1.2),
+                                child: TimelineView(controller: _controller),
+                              ),
                             ),
+
+                            // 7. Focus Mode Exit Floating Pill
+                            if (_isFocusMode)
+                              Positioned(
+                                top: 14 + rulerPad,
+                                right: 14,
+                                child: _buildFocusModeExitPill(),
+                              ),
                           ],
                         );
                       },
@@ -931,6 +1008,7 @@ class _EditorScreenState extends State<EditorScreen>
               const SizedBox(width: 1),
               PopupMenuButton<String>(
                 tooltip: 'File & Quick Export Options',
+                constraints: const BoxConstraints(minWidth: 260, maxWidth: 340),
                 onSelected: (val) {
                   switch (val) {
                     case 'export_studio':
@@ -987,7 +1065,14 @@ class _EditorScreenState extends State<EditorScreen>
                       children: [
                         Icon(Icons.bolt, size: 16, color: StudioTheme.accentAmberBright),
                         SizedBox(width: 10),
-                        Text('Open Export Studio (Live Preview)...', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                        Flexible(
+                          child: Text(
+                            'Open Export Studio (Live Preview)...',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -998,7 +1083,14 @@ class _EditorScreenState extends State<EditorScreen>
                       children: [
                         Icon(Icons.animation, size: 16, color: StudioTheme.accentAmberBright),
                         SizedBox(width: 10),
-                        Text('Quick Export Lottie (.json)', style: TextStyle(fontSize: 12.5)),
+                        Flexible(
+                          child: Text(
+                            'Quick Export Lottie (.json)',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12.5),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -1008,7 +1100,14 @@ class _EditorScreenState extends State<EditorScreen>
                       children: [
                         Icon(Icons.code, size: 16, color: StudioTheme.accentCyanBright),
                         SizedBox(width: 10),
-                        Text('Quick Export Vector SVG (.svg)', style: TextStyle(fontSize: 12.5)),
+                        Flexible(
+                          child: Text(
+                            'Quick Export Vector SVG (.svg)',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12.5),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -1018,7 +1117,14 @@ class _EditorScreenState extends State<EditorScreen>
                       children: [
                         Icon(Icons.image_outlined, size: 16, color: StudioTheme.textSecondary),
                         SizedBox(width: 10),
-                        Text('Quick Export PNG (1x / 2x / 4x)...', style: TextStyle(fontSize: 12.5)),
+                        Flexible(
+                          child: Text(
+                            'Quick Export PNG (1x / 2x / 4x)...',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12.5),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -1029,7 +1135,14 @@ class _EditorScreenState extends State<EditorScreen>
                       children: [
                         Icon(Icons.ios_share, size: 16, color: StudioTheme.textSecondary),
                         SizedBox(width: 10),
-                        Text('Share Drawing...', style: TextStyle(fontSize: 12.5)),
+                        Flexible(
+                          child: Text(
+                            'Share Drawing...',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12.5),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -1039,7 +1152,14 @@ class _EditorScreenState extends State<EditorScreen>
                       children: [
                         Icon(Icons.save_outlined, size: 16, color: StudioTheme.textSecondary),
                         SizedBox(width: 10),
-                        Text('Save Project (.svgb)', style: TextStyle(fontSize: 12.5)),
+                        Flexible(
+                          child: Text(
+                            'Save Project (.svgb)',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12.5),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -1049,7 +1169,14 @@ class _EditorScreenState extends State<EditorScreen>
                       children: [
                         Icon(Icons.folder_open, size: 16, color: StudioTheme.textSecondary),
                         SizedBox(width: 10),
-                        Text('Open File...', style: TextStyle(fontSize: 12.5)),
+                        Flexible(
+                          child: Text(
+                            'Open File...',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12.5),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -1059,7 +1186,14 @@ class _EditorScreenState extends State<EditorScreen>
                       children: [
                         Icon(Icons.data_object, size: 16, color: StudioTheme.textSecondary),
                         SizedBox(width: 10),
-                        Text('Inspect SVG Code', style: TextStyle(fontSize: 12.5)),
+                        Flexible(
+                          child: Text(
+                            'Inspect SVG Code',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12.5),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -1070,7 +1204,14 @@ class _EditorScreenState extends State<EditorScreen>
                       children: [
                         Icon(Icons.speed, size: 16, color: StudioTheme.accentCyanBright),
                         SizedBox(width: 10),
-                        Text('Toggle 120Hz FPS Telemetry HUD', style: TextStyle(fontSize: 12.5)),
+                        Flexible(
+                          child: Text(
+                            'Toggle 120Hz FPS Telemetry HUD',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12.5),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -1080,7 +1221,14 @@ class _EditorScreenState extends State<EditorScreen>
                       children: [
                         Icon(Icons.memory, size: 16, color: StudioTheme.accentAmberBright),
                         SizedBox(width: 10),
-                        Text('Run 250-Node 120Hz Stress Benchmark', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                        Flexible(
+                          child: Text(
+                            'Run 250-Node 120Hz Stress Benchmark',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -1090,7 +1238,14 @@ class _EditorScreenState extends State<EditorScreen>
                       children: [
                         Icon(Icons.hub_outlined, size: 16, color: StudioTheme.accentCyanBright),
                         SizedBox(width: 10),
-                        Text('Run Complex Vector Rig Benchmark', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                        Flexible(
+                          child: Text(
+                            'Run Complex Vector Rig Benchmark',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -1100,7 +1255,14 @@ class _EditorScreenState extends State<EditorScreen>
                       children: [
                         Icon(Icons.help_outline, size: 16, color: StudioTheme.textSecondary),
                         SizedBox(width: 10),
-                        Text('Studio Shortcuts & Gestures', style: TextStyle(fontSize: 12.5)),
+                        Flexible(
+                          child: Text(
+                            'Studio Shortcuts & Gestures',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12.5),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -1108,23 +1270,133 @@ class _EditorScreenState extends State<EditorScreen>
               ),
             ],
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 6),
+
+          // Zen / Focus Canvas Mode Toggle Button
+          Tooltip(
+            message: 'Focus Mode (Tab)',
+            child: InkWell(
+              onTap: _toggleFocusMode,
+              borderRadius: BorderRadius.circular(9),
+              child: Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: _isFocusMode ? StudioTheme.accentCyanSurface : StudioTheme.obsidianElevated,
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Icon(
+                  Icons.fullscreen_rounded,
+                  size: 16,
+                  color: _isFocusMode ? StudioTheme.accentCyanBright : StudioTheme.textSecondary,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
 
           // Inspector Toggle Pill Button
-          InkWell(
-            onTap: () => setState(() => _showSidebar = !_showSidebar),
-            borderRadius: BorderRadius.circular(9),
-            child: Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                color: _showSidebar ? StudioTheme.accentCyanSurface : StudioTheme.obsidianElevated,
-                borderRadius: BorderRadius.circular(9),
+          Tooltip(
+            message: _showSidebar ? 'Hide Inspector' : 'Show Inspector',
+            child: InkWell(
+              onTap: () {
+                StudioHaptics.selection();
+                setState(() => _showSidebar = !_showSidebar);
+              },
+              borderRadius: BorderRadius.circular(9),
+              child: Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: _showSidebar ? StudioTheme.accentCyanSurface : StudioTheme.obsidianElevated,
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Icon(
+                  Icons.tune_rounded,
+                  size: 16,
+                  color: _showSidebar ? StudioTheme.accentCyanBright : StudioTheme.textSecondary,
+                ),
               ),
-              child: Icon(
-                Icons.tune_rounded,
-                size: 16,
-                color: _showSidebar ? StudioTheme.accentCyanBright : StudioTheme.textSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _animatedChromePod({
+    required bool visible,
+    required Offset hiddenOffset,
+    required Widget child,
+  }) {
+    return IgnorePointer(
+      ignoring: !visible,
+      child: AnimatedSlide(
+        offset: visible ? Offset.zero : hiddenOffset,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        child: AnimatedOpacity(
+          opacity: visible ? 1.0 : 0.0,
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOut,
+          child: child,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFocusModeExitPill() {
+    return GlassPod(
+      height: 38,
+      borderRadius: StudioRadius.pill,
+      enableBlur: !_controller.isPlaying,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            icon: Icon(
+              _controller.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+              size: 18,
+              color: StudioTheme.accentCyanBright,
+            ),
+            tooltip: _controller.isPlaying ? 'Pause' : 'Play Animation',
+            padding: EdgeInsets.zero,
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+            onPressed: () {
+              StudioHaptics.selection();
+              _controller.togglePlay();
+            },
+          ),
+          Container(
+            width: 1,
+            height: 16,
+            margin: const EdgeInsets.symmetric(horizontal: 4),
+            color: StudioTheme.glassRimSubtle,
+          ),
+          InkWell(
+            onTap: _toggleFocusMode,
+            borderRadius: BorderRadius.circular(StudioRadius.pill),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.fullscreen_exit_rounded,
+                    size: 15,
+                    color: StudioTheme.textPrimary,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Exit Focus',
+                    style: StudioText.caption.copyWith(
+                      color: StudioTheme.textPrimary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

@@ -49,6 +49,10 @@ class NudgeIntent extends Intent {
   final double dy;
 }
 
+class ToggleFocusModeIntent extends Intent {
+  const ToggleFocusModeIntent();
+}
+
 /// Predefined standard desktop keyboard shortcuts map for SVG Builder.
 class EditorShortcuts {
   static final Map<ShortcutActivator, Intent> shortcuts = {
@@ -97,5 +101,8 @@ class EditorShortcuts {
     LogicalKeySet(LogicalKeyboardKey.shift, LogicalKeyboardKey.arrowRight): const NudgeIntent(10, 0),
     LogicalKeySet(LogicalKeyboardKey.shift, LogicalKeyboardKey.arrowUp): const NudgeIntent(0, -10),
     LogicalKeySet(LogicalKeyboardKey.shift, LogicalKeyboardKey.arrowDown): const NudgeIntent(0, 10),
+
+    // Zen / Focus Canvas Mode
+    LogicalKeySet(LogicalKeyboardKey.tab): const ToggleFocusModeIntent(),
   };
 }

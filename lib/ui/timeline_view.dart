@@ -6,6 +6,7 @@ import 'editor_controller.dart';
 import 'theme/studio_theme.dart';
 import 'timeline_settings_dialog.dart';
 import 'widgets/glass_pod.dart';
+import 'widgets/studio_feedback.dart';
 import 'widgets/studio_icons.dart';
 
 /// Comprehensive multi-track animation timeline with synchronized vertical scrolling,
@@ -122,34 +123,40 @@ class _TimelineViewState extends State<TimelineView> {
         final highLoadPlaying =
             controller.isPlaying && controller.document.animations.length > 80;
 
-        return GlassPod(
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
           height: isCollapsed ? 48.0 : 220.0,
-          borderRadius: StudioRadius.island,
-          enableBlur: !highLoadPlaying,
-          child: Column(
-            children: [
-              // 1. Playback & Transport Header Bar
-              _buildControlBar(isCollapsed),
+          child: GlassPod(
+            borderRadius: StudioRadius.island,
+            enableBlur: !highLoadPlaying,
+            child: ClipRect(
+              child: isCollapsed
+                  ? _buildControlBar(true)
+                  : Column(
+                      children: [
+                        // 1. Playback & Transport Header Bar
+                        _buildControlBar(false),
 
-              // 2. Expanded Multi-Track Dope-Sheet
-              if (!isCollapsed) ...[
-                Expanded(
-                  child: Row(
-                    children: [
-                      // Left Column: Track Headers
-                      _buildTrackHeadersColumn(),
-                      // Right Column: Time Ruler & Keyframe Lanes
-                      Expanded(
-                        child: _buildTimelineLanesColumn(),
-                      ),
-                    ],
-                  ),
-                ),
-                // 3. Selected Keyframe Action Bar (if a keyframe is selected)
-                if (controller.selectedKeyframe != null)
-                  _buildSelectedKeyframeBar(),
-              ],
-            ],
+                        // 2. Expanded Multi-Track Dope-Sheet
+                        Expanded(
+                          child: Row(
+                            children: [
+                              // Left Column: Track Headers
+                              _buildTrackHeadersColumn(),
+                              // Right Column: Time Ruler & Keyframe Lanes
+                              Expanded(
+                                child: _buildTimelineLanesColumn(),
+                              ),
+                            ],
+                          ),
+                        ),
+                        // 3. Selected Keyframe Action Bar (if a keyframe is selected)
+                        if (controller.selectedKeyframe != null)
+                          _buildSelectedKeyframeBar(),
+                      ],
+                    ),
+            ),
           ),
         );
       },
@@ -162,14 +169,17 @@ class _TimelineViewState extends State<TimelineView> {
     final doc = controller.document;
 
     return Container(
-      height: 48,
+      height: isCollapsed ? null : 48,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       color: Colors.transparent,
       child: Row(
         children: [
           // Collapse / Expand Pill Toggle
           InkWell(
-            onTap: controller.toggleTimelineCollapsed,
+            onTap: () {
+              StudioHaptics.selection();
+              controller.toggleTimelineCollapsed();
+            },
             borderRadius: BorderRadius.circular(StudioRadius.pill),
             child: Container(
               width: 32,
@@ -1084,6 +1094,7 @@ class _TimelineViewState extends State<TimelineView> {
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(),
             onPressed: () {
+              StudioHaptics.destructive();
               controller.deleteKeyframe(sel.nodeId, sel.property, kf.time);
             },
           ),

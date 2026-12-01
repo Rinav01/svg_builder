@@ -121,21 +121,22 @@ class LayersPanel extends StatelessWidget {
     final isGroup = layer is GroupNode;
     final children = isGroup ? layer.children.reversed.toList() : const <Node>[];
 
-    return Container(
+    return Padding(
       key: ValueKey(layer.id),
-      margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-      decoration: BoxDecoration(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      child: Material(
         color: isSelected ? StudioTheme.accentCyanSurface : StudioTheme.glassElevatedFill,
-        borderRadius: BorderRadius.circular(11),
-        border: Border.all(
-          color: isSelected ? StudioTheme.accentCyan.withValues(alpha: 0.45) : StudioTheme.glassRimSubtle,
-          width: 0.8,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(11),
+          side: BorderSide(
+            color: isSelected ? StudioTheme.accentCyan.withValues(alpha: 0.45) : StudioTheme.glassRimSubtle,
+            width: 0.8,
+          ),
         ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Theme(
-        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-        child: ExpansionTile(
+        clipBehavior: Clip.antiAlias,
+        child: Theme(
+          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+          child: ExpansionTile(
           key: PageStorageKey(layer.id),
           initiallyExpanded: true,
           dense: true,
@@ -200,6 +201,7 @@ class LayersPanel extends StatelessWidget {
             ],
           ),
           children: children.map((c) => _buildChildNodeItem(context, c)).toList(),
+        ),
         ),
       ),
     );

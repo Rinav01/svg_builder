@@ -12,6 +12,7 @@ import 'editor_controller.dart';
 import 'theme/studio_theme.dart';
 import 'transform_handles.dart';
 import 'widgets/glass_pod.dart';
+import 'widgets/studio_feedback.dart';
 
 /// Interactive drawing surface supporting Stylus (pressure, tilt), touch pan/zoom,
 /// screen-space selection handles, marquee rubber-band selection, smart alignment guides,
@@ -35,12 +36,77 @@ class _CanvasViewState extends State<CanvasView> {
   Offset _viewportOffset = Offset.zero;
   double _viewportScale = 1.0;
 
+  // Live 120Hz-safe transform readout badge (X/Y, W×H, Rotation°) updated without setState
+  final ValueNotifier<String?> _transformHudNotifier = ValueNotifier<String?>(null);
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _fitToScreen();
     });
+  }
+
+  void _zoomAroundCenter(double factor) {
+    final renderBox = context.findRenderObject() as RenderBox?;
+    final newScale = (_viewportScale * factor).clamp(0.1, 10.0);
+    if (renderBox == null) {
+      setState(() => _viewportScale = newScale);
+      return;
+    }
+    final pad = widget.overlayPadding;
+    final center = Offset(
+      pad.left + math.max(120.0, renderBox.size.width - pad.left - pad.right) / 2.0,
+      pad.top + math.max(120.0, renderBox.size.height - pad.top - pad.bottom) / 2.0,
+    );
+    final docFocal = (center - _viewportOffset) / _viewportScale;
+    setState(() {
+      _viewportScale = newScale;
+      _viewportOffset = center - (docFocal * newScale);
+    });
+  }
+
+  void _resetZoom100() {
+    final renderBox = context.findRenderObject() as RenderBox?;
+    if (renderBox == null) {
+      setState(() => _viewportScale = 1.0);
+      return;
+    }
+    final pad = widget.overlayPadding;
+    final center = Offset(
+      pad.left + math.max(120.0, renderBox.size.width - pad.left - pad.right) / 2.0,
+      pad.top + math.max(120.0, renderBox.size.height - pad.top - pad.bottom) / 2.0,
+    );
+    final docFocal = (center - _viewportOffset) / _viewportScale;
+    setState(() {
+      _viewportScale = 1.0;
+      _viewportOffset = center - docFocal;
+    });
+  }
+
+  void _updateTransformHudForSelection() {
+    final ids = widget.controller.selectedNodeIds;
+    if (ids.isEmpty) {
+      _transformHudNotifier.value = null;
+      return;
+    }
+    final node = widget.controller.renderedDocument.findById(ids.first);
+    if (node == null) {
+      _transformHudNotifier.value = null;
+      return;
+    }
+    final t = node.transform;
+    final deg = t.rotation * 180.0 / math.pi;
+    final b = node.localBounds;
+    final w = (b.width * t.scaleX.abs()).toStringAsFixed(0);
+    final h = (b.height * t.scaleY.abs()).toStringAsFixed(0);
+    if (deg.abs() > 0.05) {
+      _transformHudNotifier.value =
+          'X ${t.translation.x.toStringAsFixed(1)} · Y ${t.translation.y.toStringAsFixed(1)}  |  $w×$h  |  ${deg.toStringAsFixed(1)}°';
+    } else {
+      _transformHudNotifier.value =
+          'X ${t.translation.x.toStringAsFixed(1)} · Y ${t.translation.y.toStringAsFixed(1)}  |  $w×$h';
+    }
   }
 
   void _fitToScreen() {
@@ -98,6 +164,7 @@ class _CanvasViewState extends State<CanvasView> {
   @override
   void dispose() {
     _longPressTimer?.cancel();
+    _transformHudNotifier.dispose();
     super.dispose();
   }
 
@@ -264,12 +331,19 @@ class _CanvasViewState extends State<CanvasView> {
       case EditorTool.ellipse:
       case EditorTool.star:
         widget.controller.updateShape(docPoint);
+        final start = widget.controller.shapeDragStart;
+        if (start != null) {
+          final w = (docPoint.x - start.x).abs().toStringAsFixed(0);
+          final h = (docPoint.y - start.y).abs().toStringAsFixed(0);
+          _transformHudNotifier.value = 'W $w × H $h';
+        }
       case EditorTool.select:
         if (_isTransformingNode) {
           widget.controller.updateTransformDrag(
             docPoint,
             snapThresholdDoc: 6.0 / _viewportScale,
           );
+          _updateTransformHudForSelection();
         } else if (_isMarqueeSelecting && _marqueeStartDoc != null) {
           widget.controller.updateMarquee(_marqueeStartDoc!, docPoint);
         }
@@ -293,19 +367,23 @@ class _CanvasViewState extends State<CanvasView> {
         if (durationMs < 350 && _maxTouchTravel < 25.0) {
           if (_maxMultiTouchesInGesture == 2) {
             widget.controller.undo();
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Two-finger tap: Undo'),
-                duration: Duration(milliseconds: 700),
-              ),
+            StudioHaptics.selection();
+            StudioToast.show(
+              context,
+              'Two-finger tap: Undo',
+              tone: StudioToastTone.info,
+              icon: Icons.undo_rounded,
+              duration: const Duration(milliseconds: 1100),
             );
           } else if (_maxMultiTouchesInGesture == 3) {
             widget.controller.redo();
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Three-finger tap: Redo'),
-                duration: Duration(milliseconds: 700),
-              ),
+            StudioHaptics.selection();
+            StudioToast.show(
+              context,
+              'Three-finger tap: Redo',
+              tone: StudioToastTone.info,
+              icon: Icons.redo_rounded,
+              duration: const Duration(milliseconds: 1100),
             );
           }
         }
@@ -385,10 +463,12 @@ class _CanvasViewState extends State<CanvasView> {
     _activeDrawingPointer = null;
     _isDrawingWithStylus = false;
     _isErasingWithStylus = false;
+    _transformHudNotifier.value = null;
     _isTransformingNode = false;
     _isDraggingPathNode = false;
     _isMarqueeSelecting = false;
     _marqueeStartDoc = null;
+    _transformHudNotifier.value = null;
     widget.controller.marqueeBounds = null;
     widget.controller.cancelActiveStroke();
     widget.controller.endTransformDrag();
@@ -399,6 +479,7 @@ class _CanvasViewState extends State<CanvasView> {
     _activeDrawingPointer = null;
     _isDrawingWithStylus = false;
     _isErasingWithStylus = false;
+    _transformHudNotifier.value = null;
 
     switch (widget.controller.currentTool) {
       case EditorTool.pen:
@@ -822,6 +903,50 @@ class _CanvasViewState extends State<CanvasView> {
                     ),
                   ),
 
+                // 4b. Live 120Hz Transform Readout HUD Pill (X/Y, W×H, Rotation°)
+                Positioned(
+                  top: widget.overlayPadding.top,
+                  left: 0,
+                  right: 0,
+                  child: IgnorePointer(
+                    child: ValueListenableBuilder<String?>(
+                      valueListenable: _transformHudNotifier,
+                      builder: (context, label, _) {
+                        if (label == null) return const SizedBox.shrink();
+                        return Center(
+                          child: GlassPod(
+                            borderRadius: StudioRadius.pill,
+                            enableBlur: false,
+                            rimColor: StudioTheme.accentCyan.withValues(alpha: 0.45),
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 6,
+                                  height: 6,
+                                  decoration: const BoxDecoration(
+                                    color: StudioTheme.accentCyanBright,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  label,
+                                  style: StudioText.monoSmall.copyWith(
+                                    color: StudioTheme.textPrimary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+
                 // 5. Floating Contextual Selection Action Pill (`Key Pose | To Path | Dup | ...`)
                 if (widget.controller.selectedNodeIds.isNotEmpty && !_isTransformingNode)
                   Positioned(
@@ -1101,47 +1226,43 @@ class _CanvasViewState extends State<CanvasView> {
             ),
             child: Text(
               '${(_viewportScale * 100).round()}%',
-              style: const TextStyle(
+              style: StudioText.monoSmall.copyWith(
                 color: StudioTheme.accentCyanBright,
-                fontSize: 10,
-                fontWeight: FontWeight.w900,
-                fontFamily: 'monospace',
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),
           const SizedBox(width: 6),
           InkWell(
-            onTap: _fitToScreen,
+            onTap: () {
+              StudioHaptics.selection();
+              _fitToScreen();
+            },
             borderRadius: BorderRadius.circular(4),
-            child: const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
               child: Text(
                 'FIT',
-                style: TextStyle(
+                style: StudioText.monoSmall.copyWith(
                   color: StudioTheme.textSecondary,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
-                  fontFamily: 'monospace',
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
           ),
           InkWell(
             onTap: () {
-              setState(() {
-                _viewportScale = 1.0;
-              });
+              StudioHaptics.selection();
+              _resetZoom100();
             },
             borderRadius: BorderRadius.circular(4),
-            child: const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
               child: Text(
                 '1:1',
-                style: TextStyle(
+                style: StudioText.monoSmall.copyWith(
                   color: StudioTheme.textSecondary,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
-                  fontFamily: 'monospace',
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
@@ -1155,9 +1276,8 @@ class _CanvasViewState extends State<CanvasView> {
             style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
             constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
             onPressed: () {
-              setState(() {
-                _viewportScale = (_viewportScale * 0.8).clamp(0.1, 10.0);
-              });
+              StudioHaptics.selection();
+              _zoomAroundCenter(0.8);
             },
           ),
           IconButton(
@@ -1168,9 +1288,8 @@ class _CanvasViewState extends State<CanvasView> {
             style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
             constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
             onPressed: () {
-              setState(() {
-                _viewportScale = (_viewportScale * 1.25).clamp(0.1, 10.0);
-              });
+              StudioHaptics.selection();
+              _zoomAroundCenter(1.25);
             },
           ),
           const VerticalDivider(color: StudioTheme.obsidianBorder, width: 10, indent: 5, endIndent: 5),
